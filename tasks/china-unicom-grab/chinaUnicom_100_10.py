@@ -182,6 +182,12 @@ GRAB_AMOUNT = os.environ.get("UNICOM_GRAB_AMOUNT", "5")
 # 想换面额改环境变量 UNICOM_GRAB_KEYWORD，例如 18 元： (?<![\d])18\s*元话费充值抵扣券
 GRAB_PATTERN = re.compile(os.environ.get("UNICOM_GRAB_KEYWORD", r"(?<![\d])10\s*元话费充值抵扣券"))
 GRAB_URL = os.environ.get("UNICOM_GRAB_URL", "https://act.10010.com/SigninApp/convert/prizeConvert")
+# 抢兑时序控制（2026-12-01 实测：原来的等待循环会提前 0.5 秒出手，被服务端拒为 0053）
+GRAB_POST_DELAY = float(os.environ.get("UNICOM_GRAB_POST_DELAY", "0.20") or "0.20")        # 越过整点后再发，宁可晚 0.2 秒也别早 1 秒
+GRAB_RETRY_TIMES = max(int(os.environ.get("UNICOM_GRAB_RETRY_TIMES", "8") or "8"), 1)        # 最多提交次数
+GRAB_RETRY_INTERVAL = float(os.environ.get("UNICOM_GRAB_RETRY_INTERVAL", "1.2") or "1.2")    # 普通失败后的间隔
+GRAB_BUSY_BACKOFF = float(os.environ.get("UNICOM_GRAB_BUSY_BACKOFF", "2.0") or "2.0")        # 火爆/限流后的退避
+GRAB_ACCOUNT_STAGGER = float(os.environ.get("UNICOM_GRAB_ACCOUNT_STAGGER", "0.15") or "0.15")# 多账号错开，降低同 IP 限流
 UNICOM_TOKEN_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unicom_token_cache.json")
 if "UNICOM_PROXY_API" not in os.environ:
     os.environ.pop("http_proxy", None)
@@ -946,56 +952,84 @@ class UserService:
                     self.log(f"⏳ 距离开抢还有 {wait_seconds:.1f} 秒，大于5分钟，暂不等待。建议在临近时间(如提前2分钟)再运行脚本。")
                     return
                 self.log(f"⏳ 正在等待开抢... (剩余 {wait_seconds:.1f} 秒)")
-                while (best_candidate['startTime'] - datetime.now()).total_seconds() > 0.5:
-                    time.sleep(0.5)
+                # 最后 1 秒改用 20ms 细轮询；越过整点后再等 GRAB_POST_DELAY 才发请求。
+                # 原来的 0.5 秒阈值会导致提前约 0.5 秒出手，服务端场次未开放直接返回 0053。
+                while True:
+                    remain = (best_candidate['startTime'] - datetime.now()).total_seconds()
+                    if remain <= 0:
+                        break
+                    time.sleep(0.5 if remain > 1.0 else 0.02)
+                if GRAB_POST_DELAY > 0:
+                    time.sleep(GRAB_POST_DELAY)
             else:
                  self.log(f"⚡ 当前时间已超过场次时间 {abs(wait_seconds):.1f}s，直接抢兑！")
         self.sign_grab_execute(best_candidate)
 
     def sign_grab_execute(self, candidate):
-        for i in range(1, 6):
-            self.log(f"🔥 [第{i}次冲击] 发起兑换请求...")
+        """提交兑换。实测 2026-12-01：连续 0.2 秒狂点会触发 10048/10013，改为带间隔重试。"""
+        check_url = "https://act.10010.com/SigninApp/convert/prizeConvertResult"
+        headers = {
+            "Origin": "https://img.client.10010.com",
+            "Referer": "https://img.client.10010.com/",
+            "X-Requested-With": "com.sinovatech.unicom.ui"
+        }
+        data = {"product_id": candidate['id'], "typeCode": candidate['typeCode']}
+        debug = os.environ.get("UNICOM_GRAB_DEBUG", "").strip().lower() in ("1", "true", "yes")
+        for i in range(1, GRAB_RETRY_TIMES + 1):
+            self.log(f"🔥 [第{i}/{GRAB_RETRY_TIMES}次冲击] 发起兑换请求...")
+            wait_after = GRAB_RETRY_INTERVAL
+            stop_round = False
             try:
-                data = {
-                    "product_id": candidate['id'],
-                    "typeCode": candidate['typeCode']
-                }
-                url = GRAB_URL
-                headers = {
-                    "Origin": "https://img.client.10010.com",
-                    "Referer": "https://img.client.10010.com/",
-                    "X-Requested-With": "com.sinovatech.unicom.ui"
-                }
-                res = self.request("post", url, data=data, headers=headers)
-                if not res: continue
-                result = res.json()
-                uuid_val = result.get('data', {}).get('uuid')
-                status = result.get('status')
-                if status == "0000" and uuid_val:
-                    self.log(f"📝 [提交成功] 获取到工单号: {uuid_val}，正在查询最终结果...")
-                    check_url = "https://act.10010.com/SigninApp/convert/prizeConvertResult"
-                    check_data = { "uuid": uuid_val }
-                    check_res = self.request("post", check_url, data=check_data, headers=headers)
-                    if not check_res: continue
-                    final_res = check_res.json()
-                    final_status = final_res.get('status')
-                    if final_status == "0000":
-                        self.log(f"🎉🎉🎉 [抢兑成功] 恭喜！已成功抢到目标奖品！ 🎉🎉🎉", notify=True)
-                        return
-                    else:
-                        err_code = final_res.get('data', {}).get('errorCode', '')
-                        msg = final_res.get('msg', '') or final_res.get('message', '未知原因')
-                        detail_msg = final_res.get('data', {}).get('rightBtn', {}).get('name', '')
-                        log_msg = f"💔 [抢兑失败] 状态: {final_status}"
-                        if err_code: log_msg += f" | 错误码: {err_code}"
-                        if detail_msg: log_msg += f" | 详情: {detail_msg}"
-                        log_msg += f" | 提示: {msg}"
-                        self.log(log_msg, notify=True)
+                res = self.request("post", GRAB_URL, data=data, headers=headers)
+                if not res:
+                    self.log("📝 提交无响应，稍后重试")
                 else:
-                    self.log(f"📝 提交结果: {result.get('msg') or result.get('message') or json.dumps(result)}")
-                time.sleep(0.2)
+                    result = res.json()
+                    if debug:
+                        self.log(f"🔍 [调试] 提交返回: {json.dumps(result, ensure_ascii=False)[:400]}")
+                    status = result.get('status')
+                    uuid_val = result.get('data', {}).get('uuid')
+                    if status == "0000" and uuid_val:
+                        self.log(f"📝 [提交成功] 获取到工单号: {uuid_val}，正在查询最终结果...")
+                        check_res = self.request("post", check_url, data={"uuid": uuid_val}, headers=headers)
+                        if not check_res:
+                            self.log("📝 结果查询无响应，稍后重试")
+                        else:
+                            final_res = check_res.json()
+                            if debug:
+                                self.log(f"🔍 [调试] 结果返回: {json.dumps(final_res, ensure_ascii=False)[:400]}")
+                            final_status = final_res.get('status')
+                            if final_status == "0000":
+                                self.log("🎉🎉🎉 [抢兑成功] 恭喜！已成功抢到目标奖品！ 🎉🎉🎉", notify=True)
+                                return
+                            err_code = str(final_res.get('data', {}).get('errorCode', '') or '')
+                            msg = final_res.get('msg', '') or final_res.get('message', '未知原因')
+                            detail_msg = final_res.get('data', {}).get('rightBtn', {}).get('name', '')
+                            log_msg = f"💔 [抢兑失败] 状态: {final_status}"
+                            if err_code:
+                                log_msg += f" | 错误码: {err_code}"
+                            if detail_msg:
+                                log_msg += f" | 详情: {detail_msg}"
+                            log_msg += f" | 提示: {msg}"
+                            self.log(log_msg, notify=(i == 1))
+                            if err_code == "10013":
+                                stop_round = True
+                            elif err_code == "10048":
+                                wait_after = GRAB_BUSY_BACKOFF
+                            elif "火爆" in str(msg) or "稍后" in str(msg):
+                                wait_after = GRAB_BUSY_BACKOFF
+                    else:
+                        msg = result.get('msg') or result.get('message') or json.dumps(result, ensure_ascii=False)
+                        self.log(f"📝 提交结果: {msg}")
+                        if "火爆" in str(msg) or "稍后" in str(msg) or str(status) == "0029":
+                            wait_after = GRAB_BUSY_BACKOFF
             except Exception as e:
                 self.log(f"❌ 抢兑异常: {str(e)}")
+            if stop_round:
+                self.log("🛑 [停止] 服务端返回兑换规则达到上限，本轮不再重试")
+                return
+            if i < GRAB_RETRY_TIMES:
+                time.sleep(wait_after)
 
     def get_wocare_body(self, apiCode, requestData={}):
         timestamp = datetime.now().strftime('%Y%m%d%H%M%S') + str(int(datetime.now().microsecond / 1000)).zfill(3)
@@ -5801,6 +5835,9 @@ def main():
                 is_valid = u.onLine()
             if is_valid:
                 u.save_token_to_cache()
+                # 多账号错开一点时间发请求，避免同一出口 IP 被限流（10048）
+                if GRAB_ACCOUNT_STAGGER > 0 and u.index > 1:
+                    time.sleep((u.index - 1) * GRAB_ACCOUNT_STAGGER)
                 u.sign_grabCoupon()
             else:
                 u.log("登录流程失败，跳过该账号")
