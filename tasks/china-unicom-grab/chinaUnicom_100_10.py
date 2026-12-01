@@ -177,8 +177,10 @@ YUNNAN_LIFE_TASKS = [
     {"taskName": "浏览年终大回馈,好礼多多", "taskCode": "BROWSE_5TOWNS"},
 ]
 GRAB_AMOUNT = os.environ.get("UNICOM_GRAB_AMOUNT", "5")
-# 奖品名匹配正则：默认匹配 100-10 / 满100减10 / 满100元减10元，不会误匹配 100元话费券、满50减10
-GRAB_PATTERN = re.compile(os.environ.get("UNICOM_GRAB_KEYWORD", r"(?<![\d])100(?:\.0{1,2})?\s*元?\s*[-－—减]\s*10(?:\.0{1,2})?(?![\d])"))
+# 奖品名匹配正则。签到区兑换页的实际商品名是「N元话费充值抵扣券」，
+# N ∈ {1,3,5,10,18}，不写门槛。默认抢 10 元券（即充值满 100 减 10 那种）。
+# 想换面额改环境变量 UNICOM_GRAB_KEYWORD，例如 18 元： (?<![\d])18\s*元话费充值抵扣券
+GRAB_PATTERN = re.compile(os.environ.get("UNICOM_GRAB_KEYWORD", r"(?<![\d])10\s*元话费充值抵扣券"))
 GRAB_URL = os.environ.get("UNICOM_GRAB_URL", "https://act.10010.com/SigninApp/convert/prizeConvert")
 UNICOM_TOKEN_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unicom_token_cache.json")
 if "UNICOM_PROXY_API" not in os.environ:
