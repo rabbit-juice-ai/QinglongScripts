@@ -43,6 +43,7 @@
 |:---:|:---|:---:|:---:|
 | 🎯 `agentrouter_checkin.py` | AgentRouter 多账号签到与余额汇总 | 手动配置（建议每天一次） | [使用文档](docs/agentrouter-checkin.md) |
 | 💳 `credit_browser.py` | LINUX DO Credit 浏览器自动登录 + 飞书余额通知（Chromium + Xvfb） | 手动配置（建议每天一次） | [使用文档](docs/credit-linux-do.md) |
+| 📱 `chinaUnicom_100_10.py` | 中国联通抢兑 100-10 话费券（基于 smallfawn/QLScriptPublic 修改） | `0 58 9 * * *` / `0 58 17 * * *` | [使用文档](tasks/china-unicom-grab/README.md) |
 
 > 💡 脚本路径：`tasks/<任务名>/<脚本>.py`；环境变量、任务命令、运行模式等均见对应文档。
 > LINUX DO Credit 的定时任务只需要 `credit_browser.py`。

@@ -1,0 +1,105 @@
+# 中国联通抢兑 100-10 话费券
+
+基于 [`smallfawn/QLScriptPublic`](https://github.com/smallfawn/QLScriptPublic) 的 `daily/chinaUnicom.py`（v1.0.5）修改，
+只改了 4 处，其余 5700 行未动。
+
+## 与上游的差异
+
+| # | 位置 | 改动 | 原因 |
+|:---:|:---|:---|:---|
+| 1 | `globalConfig.sign_config` | `run_grab_coupon`: `False` → `True` | 不开这个，任务到点只打印「已被子开关关闭，跳过」，不会报错 |
+| 2 | 第 181 行 | 新增 `GRAB_PATTERN` 正则常量 | 上游是子串匹配 `"10" in p_name`，会同时命中「100元话费券」「满50减10」，锁错券 |
+| 3 | 第 893 行 | 匹配条件 `str(GRAB_AMOUNT) in p_name and (...)` → `GRAB_PATTERN.search(p_name)` | 精确匹配「满100减10」，排除 `满100减100`、`满1000减10` 等 |
+| 4 | 第 872 / 915 行 | 场次日志打印每场时间与商品数；未匹配时打印全场奖品名 | 排查「有没有 10 点/18 点场」「奖品真实名称」 |
+
+默认正则：
+
+```regex
+(?<![\d])100(?:\.0{1,2})?\s*元?\s*[-－—减]\s*10(?:\.0{1,2})?(?![\d])
+```
+
+命中：`满100减10元话费券`、`100-10话费券`、`100元减10元`、`满100.00减10.00元话费券`
+不命中：`100元话费券`、`满50减10元`、`10元话费券`、`满100减100元`、`满1000减10元`
+
+## 文件
+
+| 文件 | 说明 |
+|:---|:---|
+| `chinaUnicom_100_10.py` | 主脚本，5839 行，287 KB |
+| `notify.py` | 通知模块，必须与主脚本同目录，否则 `from notify import send` 报错（仅影响推送） |
+
+## 配置
+
+### 环境变量
+
+| 变量 | 值 | 必填 |
+|:---|:---|:---:|
+| `chinaUnicomCookie` | `手机号#服务密码` 或 `token_online#AppId`，多账号用 `&` 分隔 | ✅ |
+| `UNICOM_GRAB_AMOUNT` | `10` | ✅ |
+| `UNICOM_GRAB_KEYWORD` | 默认已是 100-10，留空即可 | — |
+
+`UNICOM_GRAB_AMOUNT` 必须是纯数字，`main()` 里用 `isdigit()` 校验，填 `100-10` 会被忽略并回落为 5。
+
+### 定时任务
+
+| 名称 | 定时规则 | 命令 |
+|:---|:---|:---|
+| 联通抢券-10点 | `0 58 9 * * *` | `task chinaUnicom_100_10.py` |
+| 联通抢券-18点 | `0 58 17 * * *` | `task chinaUnicom_100_10.py` |
+| 联通日常攒积分 | `0 7 * * *` | `task chinaUnicom_100_10.py` |
+
+**第三条不能省。** 9:58 / 17:58 会命中脚本里的 `grab_mode`（`hour in [9, 17] and 58 <= minute <= 59`），
+只登录 + 抢券，签到、任务、权益超市全部跳过。抢兑消耗的是签到区攒的话费红包，没有日常任务余额不涨。
+
+容器时区必须是 `Asia/Shanghai`，进容器 `date` 确认。
+
+### 部署路径
+
+放到青龙的 `scripts/` 目录，避开 `ql repo` 覆盖：
+
+```bash
+docker cp chinaUnicom_100_10.py qinglong:/ql/data/scripts/
+docker cp notify.py              qinglong:/ql/data/scripts/
+```
+
+老版本青龙的路径是 `/ql/scripts/` 和 `/ql/repo/`。
+
+## 首次验证
+
+先临时关掉耗时模块（`globalConfig` 第 99-107 行）：
+
+```python
+"enable_ltzf": False,
+"enable_ttlxj": False,
+"enable_market": False,
+"enable_aiting": False,
+"enable_security": False,
+"enable_ltyp": False,
+"enable_wostore": False,
+"enable_regional": False,
+```
+
+手动执行一次，日志应出现：
+
+```
+📋 [调试] 场次(3): ['10:00→12件', '15:30→8件', '18:00→9件']
+      ✅ 发现目标: 满100减10元话费券 (ID: xxx)
+🎯 最终锁定场次: [10:00] 满100减10元话费券
+⏳ 距离开抢还有 6800 秒，大于5分钟，暂不等待...
+```
+
+判读方式：
+
+- 场次里没有 18:00 → 删掉 17:58 那条，或改成实际时间
+- 「未匹配到」+ 全场奖品列表 → 把那行日志发出来，改 `UNICOM_GRAB_KEYWORD`
+- 「话费红包: 总额 X 元」不够 → 抢到了也兑不出来，先攒余额
+
+验证完把 8 个开关改回 `True`。
+
+## 已知限制
+
+- 抢的是**签到区**的兑换券（`act.10010.com/SigninApp/new_convert/`）。若 100-10 在**权益超市**
+  （优享权益、10 点开抢），本脚本未实现抢购，只实现了查询记录。看场次里能否翻到该商品即可判断。
+- 接口限流返回 `0109`，无库存返回 `0108`，都不是封号。
+- 上游 `daily/chinaUnicom.py` 最后更新是 2026-04-02，权益超市浇水等接口可能已失效（见上游 issue #296），
+  不影响签到区抢券。
