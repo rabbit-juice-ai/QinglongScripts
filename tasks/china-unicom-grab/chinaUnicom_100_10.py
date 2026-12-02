@@ -109,7 +109,7 @@ globalConfig = {
 
     # --- ✅ 签到区内部细分开关 ---
     "sign_config": {
-        "run_grab_coupon": True,  # ✅ 已开启抢兑 (True=开启抢兑, 需配合 UNICOM_GRAB_AMOUNT / UNICOM_GRAB_KEYWORD)
+        "run_grab_coupon": True,  # 默认开启；可用环境变量 UNICOM_GRAB_ENABLE=false 关掉
     },
 
     # --- 🛒 权益超市内部细分开关 (按需修改到这里) ---
@@ -176,11 +176,35 @@ YUNNAN_LIFE_TASKS = [
     {"taskName": "每日签到", "taskCode": "DAILY_SIGN"},
     {"taskName": "浏览年终大回馈,好礼多多", "taskCode": "BROWSE_5TOWNS"},
 ]
-GRAB_AMOUNT = os.environ.get("UNICOM_GRAB_AMOUNT", "5")
-# 奖品名匹配正则。签到区兑换页的实际商品名是「N元话费充值抵扣券」，
-# N ∈ {1,3,5,10,18}，不写门槛。默认抢 10 元券（即充值满 100 减 10 那种）。
-# 想换面额改环境变量 UNICOM_GRAB_KEYWORD，例如 18 元： (?<![\d])18\s*元话费充值抵扣券
-GRAB_PATTERN = re.compile(os.environ.get("UNICOM_GRAB_KEYWORD", r"(?<![\d])10\s*元话费充值抵扣券"))
+# ---- 抢兑开关与面额（全部走环境变量，不用改代码）----
+# UNICOM_GRAB_ENABLE : 是否抢兑。留空则沿用 globalConfig.sign_config.run_grab_coupon
+# UNICOM_GRAB_FACE   : 券面额，单位元，如 10 / 18 / 5。留空则沿用 UNICOM_GRAB_AMOUNT
+# UNICOM_GRAB_KEYWORD: 完全自定义正则，优先级最高
+def _env_bool(name, default):
+    v = (os.environ.get(name) or "").strip().lower()
+    if not v:
+        return default
+    return v in ("1", "true", "yes", "y", "on", "是", "开启")
+
+
+def _env_face():
+    """券面额：优先 UNICOM_GRAB_FACE，其次旧的 UNICOM_GRAB_AMOUNT，默认 10。"""
+    for key in ("UNICOM_GRAB_FACE", "UNICOM_GRAB_AMOUNT"):
+        v = (os.environ.get(key) or "").strip()
+        if v.isdigit() and int(v) > 0:
+            return int(v)
+    return 10
+
+
+GRAB_FACE = _env_face()
+GRAB_AMOUNT = GRAB_FACE  # 兼容旧日志里的变量名
+GRAB_ENABLED = _env_bool("UNICOM_GRAB_ENABLE", globalConfig.get("sign_config", {}).get("run_grab_coupon", True))
+# 签到区兑换页的商品名是「N元话费充值抵扣券」，N ∈ {1,3,5,10,18}，不写门槛。
+# 默认按 GRAB_FACE 生成正则；想完全自定义就设 UNICOM_GRAB_KEYWORD。
+GRAB_PATTERN = re.compile(
+    (os.environ.get("UNICOM_GRAB_KEYWORD") or "").strip()
+    or rf"(?<![\d]){GRAB_FACE}\s*元话费充值抵扣券"
+)
 GRAB_URL = os.environ.get("UNICOM_GRAB_URL", "https://act.10010.com/SigninApp/convert/prizeConvert")
 # 抢兑时序控制（2026-12-01 实测：原来的等待循环会提前 0.5 秒出手，被服务端拒为 0053）
 GRAB_POST_DELAY = float(os.environ.get("UNICOM_GRAB_POST_DELAY", "0.20") or "0.20")        # 越过整点后再发，宁可晚 0.2 秒也别早 1 秒
@@ -870,10 +894,10 @@ class UserService:
             self.log(f"sign_getTaskReward 异常: {str(e)}")
 
     def sign_grabCoupon(self):
-        sc = globalConfig.get("sign_config", {})
-        if not sc.get("run_grab_coupon", False):
-             return
-        self.log(f"⚔️ [抢兑阶段] 正在检查目标: {GRAB_AMOUNT}元 话费券...")
+        if not GRAB_ENABLED:
+            self.log("⚔️ [抢兑阶段] 已通过 UNICOM_GRAB_ENABLE 关闭，跳过")
+            return
+        self.log(f"⚔️ [抢兑阶段] 正在检查目标: {GRAB_FACE}元 话费券...")
         candidates = []
         details = {}
         try:
@@ -5602,11 +5626,10 @@ class UserService:
         self.sign_getTelephone(is_initial=True)
         self.sign_getContinuous(is_query_only=False)
         self.sign_getTaskList()
-        sc = globalConfig.get("sign_config", {})
-        if sc.get("run_grab_coupon", False):
+        if GRAB_ENABLED:
             self.sign_grabCoupon()
         else:
-            self.log("签到区-抢话费券: ⏭️ 已被子开关关闭，跳过")
+            self.log("签到区-抢话费券: ⏭️ 已被关闭（UNICOM_GRAB_ENABLE 或 globalConfig）")
         self.sign_getTelephone()
         self.sign_query_my_prizes()
 
@@ -5835,17 +5858,15 @@ def main():
         except: pass
     print(f"共找到{len(accounts)}个账号")
     print("")
-    env_amount = os.environ.get("UNICOM_GRAB_AMOUNT", "")
-    if env_amount and env_amount.isdigit():
-        GRAB_AMOUNT = int(env_amount)
+    # 面额已在模块加载时由 _env_face() 解析，这里只同步全局变量供日志使用
+    GRAB_AMOUNT = GRAB_FACE
     query_only = os.environ.get("UNICOM_TEST_MODE", "").strip().lower() == "query"
     if query_only:
         print("[Test Mode] 仅查询模式，跳过任务执行")
     # 抢兑模式检测 (在打印前判断)
-    sc = globalConfig.get("sign_config", {})
     mc = globalConfig.get("market_config", {})
     grab_mode = False
-    if sc.get("run_grab_coupon", False) and globalConfig.get("enable_sign", True) and not query_only:
+    if GRAB_ENABLED and globalConfig.get("enable_sign", True) and not query_only:
         hour = datetime.now().hour
         current_min = datetime.now().minute
         if hour in [9, 17] and (58 <= current_min <= 59):
@@ -5879,7 +5900,7 @@ def main():
         print(f"{label}设置为: {status}")
         # 签到区后面紧跟子开关
         if key == "enable_sign" and enabled and not query_only:
-            print(f"  └─ 抢话费券: {'开启' if sc.get('run_grab_coupon', False) else '关闭'}")
+            print(f"  └─ 抢话费券: {'开启' if GRAB_ENABLED else '关闭'}  面额: {GRAB_FACE}元")
         # 权益超市后面紧跟子开关 (抢兑模式下不打印, 因为整个权益超市都跳过)
         if key == "enable_market" and enabled and not query_only and not grab_mode:
             print(f"  └─ 浇水: {'开启' if mc.get('run_water', True) else '关闭'}")
@@ -5895,7 +5916,7 @@ def main():
         hour = datetime.now().hour
         current_min = datetime.now().minute
         print(f"⏰ [自动触发] 检测到抢兑时间点 ({hour}:{current_min:02d})，进入并发抢兑模式")
-        print(f"🚨🚨🚨 [抢兑模式已启动] 目标: {GRAB_AMOUNT}元话费券 🚨🚨🚨")
+        print(f"🚨🚨🚨 [抢兑模式已启动] 目标: {GRAB_FACE}元话费券 🚨🚨🚨")
         print("")
         from concurrent.futures import ThreadPoolExecutor
 

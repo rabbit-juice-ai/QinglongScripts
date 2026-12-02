@@ -70,10 +70,30 @@
 | 变量 | 值 | 必填 |
 |:---|:---|:---:|
 | `chinaUnicomCookie` | `手机号#服务密码` 或 `token_online#AppId`，多账号用 `&` 分隔 | ✅ |
-| `UNICOM_GRAB_AMOUNT` | `10` | ✅ |
-| `UNICOM_GRAB_KEYWORD` | 默认已是 100-10，留空即可 | — |
+| `UNICOM_GRAB_ENABLE` | 是否抢兑：`true` / `false`。留空=开启 | — |
+| `UNICOM_GRAB_FACE` | 券面额（元）：`10` / `18` / `5`…。留空默认 `10` | — |
+| `UNICOM_GRAB_KEYWORD` | 完全自定义正则，优先级高于面额 | — |
 
-`UNICOM_GRAB_AMOUNT` 必须是纯数字，`main()` 里用 `isdigit()` 校验，填 `100-10` 会被忽略并回落为 5。
+### 抢兑开关与面额（不用改代码）
+
+```bash
+UNICOM_GRAB_ENABLE=true    # 想暂停抢券就改 false，脚本照常跑日常任务
+UNICOM_GRAB_FACE=10        # 抢 10 元券；想抢 18 元就改 18
+```
+
+`UNICOM_GRAB_FACE` 会自动生成对应的奖品名正则，实测：
+
+| 面额 | 命中 |
+|:---:|:---|
+| `5` | `5元话费充值抵扣券` |
+| `10` | `10元话费充值抵扣券` |
+| `18` | `18元话费充值抵扣券` |
+
+均不会误伤其他面额。`UNICOM_GRAB_ENABLE=false` 时，日志会打印
+「⚔️ [抢兑阶段] 已通过 UNICOM_GRAB_ENABLE 关闭，跳过」，签到等其他模块不受影响。
+
+`UNICOM_GRAB_AMOUNT` 作为旧变量名仍兼容，优先级低于 `UNICOM_GRAB_FACE`。
+面额必须是纯数字，填 `100-10` 会被忽略并回落默认值。
 
 ### 定时任务
 
