@@ -15,8 +15,8 @@ Token 模式只保存一个短期凭证，更安全。token 有效期通常几�
 
 | 文件 | 说明 |
 |:---|:---|
-| `src/unicom_token.py` | 命令行版：发码、登录、生成 appId |
-| `src/unicom_token_web.py` | 网页版：本地起 `127.0.0.1:8899`，浏览器操作 |
+| `unicom_token.py` | 命令行版：发码、登录、生成 appId |
+| `unicom_token_web.py` | 网页版：本地起 `127.0.0.1:8899`，浏览器操作 |
 
 两个脚本功能相同，网页版只是给命令行套了个界面。
 
@@ -24,7 +24,7 @@ Token 模式只保存一个短期凭证，更安全。token 有效期通常几�
 
 ```bash
 pip install requests
-python src/unicom_token_web.py
+python unicom_token_web.py
 ```
 
 浏览器会自动打开 `http://127.0.0.1:8899/`。填手机号 → 发送验证码 → 填 6 位验证码 →
@@ -33,8 +33,8 @@ python src/unicom_token_web.py
 命令行方式：
 
 ```bash
-python src/unicom_token.py send  18600000000
-python src/unicom_token.py login 18600000000 123456
+python unicom_token.py send  18600000000
+python unicom_token.py login 18600000000 123456
 ```
 
 输出形如：
