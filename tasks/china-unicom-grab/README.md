@@ -38,7 +38,6 @@
 | 文件 | 说明 |
 |:---|:---|
 | `chinaUnicom_100_10.py` | 主脚本，5839 行，287 KB |
-| `notify.py` | 通知模块，必须与主脚本同目录，否则 `from notify import send` 报错（仅影响推送） |
 
 ## 时序与重试（2026-12-01 实测修正）
 
@@ -114,7 +113,6 @@ UNICOM_GRAB_FACE=10        # 抢 10 元券；想抢 18 元就改 18
 
 ```bash
 docker cp chinaUnicom_100_10.py qinglong:/ql/data/scripts/
-docker cp notify.py              qinglong:/ql/data/scripts/
 ```
 
 老版本青龙的路径是 `/ql/scripts/` 和 `/ql/repo/`。
@@ -137,16 +135,16 @@ docker cp notify.py              qinglong:/ql/data/scripts/
 手动执行一次，日志应出现：
 
 ```
-📋 [调试] 场次(3): ['10:00→12件', '15:30→8件', '18:00→9件']
-      ✅ 发现目标: 满100减10元话费券 (ID: xxx)
-🎯 最终锁定场次: [10:00] 满100减10元话费券
+📋 [调试] 场次(2): ['2026-12-01 10:00:00→5件', '2026-12-01 18:00:00→5件']
+      ✅ 发现目标: 10元话费充值抵扣券 (ID: 26111014450612689)
+🎯 最终锁定场次: [2026-12-01 10:00:00] 10元话费充值抵扣券
 ⏳ 距离开抢还有 6800 秒，大于5分钟，暂不等待...
 ```
 
 判读方式：
 
 - 场次里没有 18:00 → 删掉 17:58 那条，或改成实际时间
-- 「未匹配到」+ 全场奖品列表 → 把那行日志发出来，改 `UNICOM_GRAB_KEYWORD`
+- 「未匹配到」+ 全场奖品列表 → 调整 `UNICOM_GRAB_FACE` 或 `UNICOM_GRAB_KEYWORD`
 - 「话费红包: 总额 X 元」不够 → 抢到了也兑不出来，先攒余额
 
 验证完把 8 个开关改回 `True`。
@@ -177,46 +175,17 @@ docker cp notify.py              qinglong:/ql/data/scripts/
 ### 兜底顺序
 
 ```
-UNICOM_FEISHU_WEBHOOK 已配 → 直接 POST 飞书
-        ↓ 失败
-回退青龙 notify.py（内部再按 FSKEY 走飞书，或走你配的其他渠道）
-        ↓ 都没有
-打印「无推送渠道，请检查通知变量是否正确」
+UNICOM_FEISHU_WEBHOOK / FEISHU_WEBHOOK_URL 已配 → 直接 POST 飞书
+        ↓ 失败或未配置
+从青龙面板的 /ql/data/scripts（或 /ql/scripts）导入 notify.py 兜底
+        ↓ 找不到
+打印「未找到青龙面板的 notify.py，跳过兜底推送」
 ```
 
-未配置任何飞书变量时 `feishu_push` 返回 `None`，静默回退 `notify.py`，行为与改动前完全一致。
+**本任务目录下不再附带 `notify.py`。** 这与 `agentrouter_checkin.py` 的做法一致：
+只用青龙面板自带的通知模块，避免订阅把 `notify.py` 当成独立任务拉取。
 
-### 顺带修的 bug
-
-**1. `notify.py` 的 `feishu_bot()` 缺 Content-Type**
-
-原来 `requests.post(url, data=json.dumps(data))` 没带 `Content-Type: application/json`，
-部分网关按表单解析，返回 `19001 param invalid`。已补上并加 15 秒超时。
-
-**2. `notify.py` 的 `one()` 会让任务卡死不结束**
-
-`send()` 默认 `HITOKOTO=True`，会调用 `one()` 请求 `https://v1.hitokoto.cn/` 取一言。
-该函数**没有超时、没有 try/except**：
-
-```python
-def one() -> str:
-    res = requests.get("https://v1.hitokoto.cn/").json()   # 无 timeout
-    return res["hitokoto"] + "    ----" + res["from"]
-```
-
-青龙容器连不上这个域名时，`send()` 永久阻塞，日志表现为「所有模块跑完但任务不结束」。
-2026-12-01 20:00 那次就是这个原因。
-
-修复：
-
-- `one()` 加 `timeout=3` + 异常兜底，失败返回空串
-- 一言为空时不再多拼两个换行
-- `do_notify()` 里调用 `notify.send` 改到守护线程执行，`join(30)` 兜底；
-  超过 30 秒打印警告后继续结束，绝不让任务卡住
-
-### 顺带修的 bug（原始版本）
-
-`notify.py` 里 `feishu_bot()` 原来 `requests.post(url, data=json.dumps(data))` **没带 `Content-Type: application/json`**，部分网关会按表单解析导致 `19001 param invalid`。已补上，并加了 15 秒超时。
+未配置任何飞书变量时 `feishu_push` 返回 `None`，静默回退青龙面板的 `notify.py`；面板也没有时只打印一行提示，不影响任务结束。
 
 ## 已知限制
 

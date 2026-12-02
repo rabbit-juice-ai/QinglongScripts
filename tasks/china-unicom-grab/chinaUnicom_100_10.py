@@ -5811,6 +5811,11 @@ def do_notify(users):
             print("⚠️ 飞书推送失败，尝试青龙 notify.py 兜底...")
             sent = None
         if sent is None:
+            # 不依赖同目录的 notify.py，避免青龙把它当任务拉取。
+            # 改为从青龙面板的 scripts 目录导入（与 agentrouter 的做法一致）。
+            for _p in ("/ql/data/scripts", "/ql/scripts"):
+                if os.path.isdir(_p) and _p not in sys.path:
+                    sys.path.insert(0, _p)
             try:
                 import threading as _th
                 from notify import send
@@ -5819,19 +5824,19 @@ def do_notify(users):
                     try:
                         send(title, content)
                     except Exception as e:
-                        print(f"推送失败，可能未配置 notify.py: {str(e)}")
+                        print(f"青龙 notify.py 推送失败: {str(e)}")
 
-                # notify.py 的 send 里可能有阻塞调用（如无超时的外网请求），
+                # 面板的 notify.py 里可能有阻塞调用（如无超时的外网请求），
                 # 用守护线程 + 30 秒上限兜底，绝不让任务卡在这里不结束。
                 t = _th.Thread(target=_run, name="unicom_notify", daemon=True)
                 t.start()
                 t.join(30)
                 if t.is_alive():
-                    print("⚠️ notify.py 推送超过 30 秒未返回，已放弃等待（任务继续结束）")
+                    print("⚠️ 青龙 notify.py 推送超过 30 秒未返回，已放弃等待（任务继续结束）")
                 else:
-                    print(f"推送调用已返回 (内容长度: {len(content)})")
+                    print(f"青龙 notify.py 调用已返回 (内容长度: {len(content)})")
             except Exception as e:
-                print(f"推送失败，可能未配置 notify.py: {str(e)}")
+                print(f"未找到青龙面板的 notify.py，跳过兜底推送: {str(e)}")
     else:
         print("无推送内容")
 
