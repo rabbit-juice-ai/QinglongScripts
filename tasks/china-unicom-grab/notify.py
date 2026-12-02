@@ -248,7 +248,10 @@ def feishu_bot(title: str, content: str) -> None:
         data["timestamp"] = timestamp
         data["sign"] = sign
 
-    response = requests.post(url, data=json.dumps(data)).json()
+    # 飞书要求 JSON body；缺 Content-Type 时部分网关会拒收
+    response = requests.post(
+        url, data=json.dumps(data), headers={"Content-Type": "application/json"}, timeout=15
+    ).json()
 
     if response.get("StatusCode") == 0 or response.get("code") == 0:
         print("飞书 推送成功！")

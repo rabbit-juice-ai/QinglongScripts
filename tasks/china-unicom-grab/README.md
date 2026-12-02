@@ -131,6 +131,45 @@ docker cp notify.py              qinglong:/ql/data/scripts/
 
 验证完把 8 个开关改回 `True`。
 
+## 飞书推送
+
+与 `agentrouter_checkin.py` 同样的做法：填**完整 Webhook URL** 即可，不必改代码。
+
+### 配置
+
+| 变量 | 说明 |
+|:---|:---|
+| `UNICOM_FEISHU_WEBHOOK` | 飞书自定义机器人完整地址，`https://open.feishu.cn/open-apis/bot/v2/hook/xxxx` |
+| `AGENTROUTER_WEBHOOK_URL` | 兼容项。没设 `UNICOM_FEISHU_WEBHOOK` 时复用它，两个任务共用同一个机器人 |
+| `UNICOM_FEISHU_SECRET` / `FSSECRET` | 机器人开了「签名校验」时填；不填就走免签名模式 |
+| `FSKEY` | 兼容旧写法，只填 hook 后面那串 key 也能用 |
+| `UNICOM_FEISHU_TIMEOUT` | 推送超时秒数，默认 10 |
+
+### 推送时机
+
+脚本原本只推 `notify=True` 的条目。抢券模式下会推：
+
+- 🎉 抢兑成功（`notify=True`）
+- 💔 抢兑失败的**第一次**结果（后续重试不再重复推）
+
+日常模式下推签到结果、话费红包变动、权益超市抽奖、资产汇总等。
+
+### 兜底顺序
+
+```
+UNICOM_FEISHU_WEBHOOK 已配 → 直接 POST 飞书
+        ↓ 失败
+回退青龙 notify.py（内部再按 FSKEY 走飞书，或走你配的其他渠道）
+        ↓ 都没有
+打印「无推送渠道，请检查通知变量是否正确」
+```
+
+未配置任何飞书变量时 `feishu_push` 返回 `None`，静默回退 `notify.py`，行为与改动前完全一致。
+
+### 顺带修的 bug
+
+`notify.py` 里 `feishu_bot()` 原来 `requests.post(url, data=json.dumps(data))` **没带 `Content-Type: application/json`**，部分网关会按表单解析导致 `19001 param invalid`。已补上，并加了 15 秒超时。
+
 ## 已知限制
 
 - 抢的是**签到区**的兑换券（`act.10010.com/SigninApp/new_convert/`）。若 100-10 在**权益超市**

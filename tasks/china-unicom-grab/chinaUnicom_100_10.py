@@ -188,6 +188,12 @@ GRAB_RETRY_TIMES = max(int(os.environ.get("UNICOM_GRAB_RETRY_TIMES", "8") or "8"
 GRAB_RETRY_INTERVAL = float(os.environ.get("UNICOM_GRAB_RETRY_INTERVAL", "1.2") or "1.2")    # 普通失败后的间隔
 GRAB_BUSY_BACKOFF = float(os.environ.get("UNICOM_GRAB_BUSY_BACKOFF", "2.0") or "2.0")        # 火爆/限流后的退避
 GRAB_ACCOUNT_STAGGER = float(os.environ.get("UNICOM_GRAB_ACCOUNT_STAGGER", "0.15") or "0.15")# 多账号错开，降低同 IP 限流
+# 飞书推送（与 agentrouter 一致：填完整 Webhook URL；也兼容只填 FSKEY）
+UNICOM_FEISHU_WEBHOOK = (os.environ.get("UNICOM_FEISHU_WEBHOOK")
+                         or os.environ.get("AGENTROUTER_WEBHOOK_URL") or "").strip()
+UNICOM_FEISHU_SECRET = (os.environ.get("UNICOM_FEISHU_SECRET")
+                        or os.environ.get("FSSECRET") or "").strip()
+UNICOM_FEISHU_TIMEOUT = float(os.environ.get("UNICOM_FEISHU_TIMEOUT", "10") or "10")
 UNICOM_TOKEN_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unicom_token_cache.json")
 if "UNICOM_PROXY_API" not in os.environ:
     os.environ.pop("http_proxy", None)
@@ -5717,6 +5723,53 @@ class UserService:
             self.log("==== 区域专区 ====")
             self.log("⏭️ 已被总开关关闭，跳过")
 
+def _feishu_sign(secret):
+    """飞书签名：HMAC-SHA256(key=timestamp+"\\n"+secret, msg=b"")，再 base64。"""
+    timestamp = str(int(time.time()))
+    string_to_sign = f"{timestamp}\n{secret}"
+    digest = hmac.new(string_to_sign.encode("utf-8"), b"", digestmod=hashlib.sha256).digest()
+    return timestamp, base64.b64encode(digest).decode("utf-8")
+
+
+def feishu_push(title, content):
+    """直接 POST 飞书自定义机器人。返回 True/False/None(未配置)。"""
+    url = UNICOM_FEISHU_WEBHOOK
+    if not url:
+        fskey = os.environ.get("FSKEY", "").strip()
+        if not fskey:
+            return None
+        url = f"https://open.feishu.cn/open-apis/bot/v2/hook/{fskey}"
+    if not url.lower().startswith(("http://", "https://")):
+        print(f"[飞书] Webhook 地址格式非法: {url[:40]}")
+        return False
+    payload = {"msg_type": "text", "content": {"text": f"{title}\n\n{content}"}}
+    if UNICOM_FEISHU_SECRET:
+        ts, sign = _feishu_sign(UNICOM_FEISHU_SECRET)
+        payload["timestamp"] = ts
+        payload["sign"] = sign
+    try:
+        resp = requests.post(
+            url,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            timeout=UNICOM_FEISHU_TIMEOUT,
+        )
+        body = resp.text[:300]
+        try:
+            data = resp.json()
+            ok = data.get("code") == 0 or data.get("StatusCode") == 0
+        except Exception:
+            ok = resp.status_code == 200
+        if ok:
+            print(f"[飞书] 推送成功 (长度 {len(content)})")
+            return True
+        print(f"[飞书] 推送失败: HTTP {resp.status_code} {body}")
+        return False
+    except Exception as e:
+        print(f"[飞书] 推送异常: {e}")
+        return False
+
+
 def do_notify(users):
     notify_content = []
     for u in users:
@@ -5728,12 +5781,18 @@ def do_notify(users):
             notify_content.append("")
     if notify_content:
         content = "\n".join(notify_content)
-        try:
-            from notify import send
-            send("中国联通", content)
-            print(f"推送成功 (内容长度: {len(content)})")
-        except Exception as e:
-            print(f"推送失败，可能未配置 notify.py: {str(e)}")
+        title = f"中国联通 · {len(users)} 个账号"
+        sent = feishu_push(title, content)
+        if sent is False:
+            print("⚠️ 飞书推送失败，尝试青龙 notify.py 兜底...")
+            sent = None
+        if sent is None:
+            try:
+                from notify import send
+                send(title, content)
+                print(f"推送成功 (内容长度: {len(content)})")
+            except Exception as e:
+                print(f"推送失败，可能未配置 notify.py: {str(e)}")
     else:
         print("无推送内容")
 
