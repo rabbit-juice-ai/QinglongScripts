@@ -16,3 +16,7 @@ data/
 sessions/
 *.cookies
 *.session
+
+# 打包产物（体积大，源码已在 tools/ 下）
+*.exe
+*.apk

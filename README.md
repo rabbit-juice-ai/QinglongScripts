@@ -43,6 +43,14 @@
 
 > 💡 脚本路径：`tasks/<任务名>/<脚本>.py`；环境变量、任务命令、运行模式等均见对应文档。
 
+### 本机工具
+
+| 工具 | 功能 | 运行方式 | 文档 |
+|:---:|:---|:---:|:---:|
+| 🔑 `unicom_token.py` | 用手机号 + 短信验证码换联通 `token_online`，生成 `chinaUnicomCookie` 条目 | 本机手动运行（网页版监听 127.0.0.1:8899） | [工具说明](tools/unicom-token/README.md) |
+
+> 💡 工具目录只保存源码，`UnicomToken.exe`（Windows 版）等打包产物已在 `.gitignore` 中排除。
+
 ---
 
 ## 📁 项目结构 | Project Structure
@@ -52,13 +60,18 @@ QinglongScripts/
 ├── README.md                       # 项目说明
 ├── docs/
 │   └── agentrouter-checkin.md      # AgentRouter 脚本使用文档
-└── tasks/
-    ├── agentrouter-checkin/
-    │   └── agentrouter_checkin.py  # 唯一运行文件（纯标准库）
-    └── china-unicom-grab/
-        ├── README.md               # 使用文档
-        ├── chinaUnicom_100_10.py   # 主脚本（基于 smallfawn/QLScriptPublic 修改）
-        └── notify.py               # 通知模块，需与主脚本同目录
+├── tasks/
+│   ├── agentrouter-checkin/
+│   │   └── agentrouter_checkin.py  # 唯一运行文件（纯标准库）
+│   └── china-unicom-grab/
+│       ├── README.md               # 使用文档
+│       └── chinaUnicom_100_10.py   # 主脚本（基于 smallfawn/QLScriptPublic 修改）
+└── tools/
+    └── unicom-token/
+        ├── README.md               # 工具说明
+        └── 源码/
+            ├── unicom_token.py     # 命令行版
+            └── unicom_token_web.py # 网页版
 ```
 
 ---
