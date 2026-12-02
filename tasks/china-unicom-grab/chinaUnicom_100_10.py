@@ -214,6 +214,7 @@ GRAB_BUSY_BACKOFF = float(os.environ.get("UNICOM_GRAB_BUSY_BACKOFF", "2.0") or "
 GRAB_ACCOUNT_STAGGER = float(os.environ.get("UNICOM_GRAB_ACCOUNT_STAGGER", "0.15") or "0.15")# 多账号错开，降低同 IP 限流
 # 飞书推送（与 agentrouter 一致：填完整 Webhook URL；也兼容只填 FSKEY）
 UNICOM_FEISHU_WEBHOOK = (os.environ.get("UNICOM_FEISHU_WEBHOOK")
+                         or os.environ.get("FEISHU_WEBHOOK_URL")
                          or os.environ.get("AGENTROUTER_WEBHOOK_URL") or "").strip()
 UNICOM_FEISHU_SECRET = (os.environ.get("UNICOM_FEISHU_SECRET")
                         or os.environ.get("FSSECRET") or "").strip()

@@ -160,7 +160,7 @@ docker cp notify.py              qinglong:/ql/data/scripts/
 | 变量 | 说明 |
 |:---|:---|
 | `UNICOM_FEISHU_WEBHOOK` | 飞书自定义机器人完整地址，`https://open.feishu.cn/open-apis/bot/v2/hook/xxxx` |
-| `AGENTROUTER_WEBHOOK_URL` | 兼容项。没设 `UNICOM_FEISHU_WEBHOOK` 时复用它，两个任务共用同一个机器人 |
+| `FEISHU_WEBHOOK_URL` | 共用项。没设 `UNICOM_FEISHU_WEBHOOK` 时复用它，两个任务共用同一个机器人（旧名 `AGENTROUTER_WEBHOOK_URL` 仍兼容） |
 | `UNICOM_FEISHU_SECRET` / `FSSECRET` | 机器人开了「签名校验」时填；不填就走免签名模式 |
 | `FSKEY` | 兼容旧写法，只填 hook 后面那串 key 也能用 |
 | `UNICOM_FEISHU_TIMEOUT` | 推送超时秒数，默认 10 |

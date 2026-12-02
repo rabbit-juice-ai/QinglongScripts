@@ -705,7 +705,7 @@ def _try_webhook(url, text, proxy_url):
         not url.lower().startswith(("http://", "https://"))
         or any(ch.isspace() for ch in url)
     ):
-        log("FEISHU_FAILED: AGENTROUTER_WEBHOOK_URL 格式非法（只填写 https:// 开头的完整 URL，不要包含引号、换行或 export 等文本）")
+        log("FEISHU_FAILED: FEISHU_WEBHOOK_URL 格式非法（只填写 https:// 开头的完整 URL，不要包含引号、换行或 export 等文本）")
         return "definite_failure"
     payload = json.dumps({
         "msg_type": "text",
@@ -720,7 +720,7 @@ def _try_webhook(url, text, proxy_url):
             url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
         )
     except ValueError:
-        log("FEISHU_FAILED: AGENTROUTER_WEBHOOK_URL 格式非法")
+        log("FEISHU_FAILED: FEISHU_WEBHOOK_URL 格式非法")
         return "definite_failure"
     try:
         with opener.open(request, timeout=10) as resp:
@@ -832,7 +832,7 @@ def main(argv=None):
             "ALL_PROXY", "all_proxy",
         )
     )
-    webhook_url = _env("AGENTROUTER_WEBHOOK_URL")
+    webhook_url = _env("FEISHU_WEBHOOK_URL") or _env("AGENTROUTER_WEBHOOK_URL")
     webhook_ok = (
         bool(webhook_url)
         and webhook_url.lower().startswith(("http://", "https://"))

@@ -35,7 +35,7 @@
 |---|---|---|
 | `AGENTROUTER_ACCOUNTS` | 是 | 账号 JSON 数组，见下方示例 |
 | `PROXY_URL` | 可选 | 显式代理，例如 `http://192.168.31.29:37890`；留空时自动使用标准环境变量 `HTTPS_PROXY`/`HTTP_PROXY`（青龙或容器级均可配置）；都没有则直连 |
-| `AGENTROUTER_WEBHOOK_URL` | 可选 | 飞书自定义机器人 Webhook；未配置时仅用青龙 notify.py |
+| `FEISHU_WEBHOOK_URL` | 可选 | 飞书自定义机器人 Webhook；未配置时仅用青龙 notify.py。旧名 `AGENTROUTER_WEBHOOK_URL` 仍兼容 |
 | `AGENTROUTER_DATA_DIR` | 可选 | 运行时数据目录，默认 `/ql/data/agentrouter-checkin` |
 | `AGENTROUTER_BASE_URL` | 可选 | 默认 `https://agentrouter.org`，一般不用改 |
 | `AGENTROUTER_TLS_MAX` | 可选 | 设为 `1.2` 时限制最高 TLS 1.2（用于排查 TLS 1.3 被中间设备中断） |
@@ -116,7 +116,7 @@ cd /ql/data/scripts/<你的脚本目录> && python3 agentrouter_checkin.py --mod
 - 余额按 `/api/status` 的 `quota_per_unit` 换算为美元显示，并保留原始 quota，例如 `$499.98（249988608 quota）`；
 - 余额未知时显示“未知”，绝不显示为 0；
 - `checked_in` 只记录原始值：`true` 显示“含义待验证”，`false` 显示“不解释为已签到”；
-- 通知顺序：优先 `AGENTROUTER_WEBHOOK_URL`（飞书）；未配置、明确失败或结果不确定时回退青龙 `notify.py`（结果不确定时可能重复发送，优先保证送达）；
+- 通知顺序：优先 `FEISHU_WEBHOOK_URL`（飞书）；未配置、明确失败或结果不确定时回退青龙 `notify.py`（结果不确定时可能重复发送，优先保证送达）；
 - 通知失败不影响签到结果。
 
 ### 退出码
@@ -153,9 +153,9 @@ data/
 任选其一：配置 `PROXY_URL`，或在青龙/容器环境配置标准 `HTTPS_PROXY`/`HTTP_PROXY`（脚本会自动使用）。启动日志会显示 `代理配置: PROXY_URL=已设置/未设置；环境代理=已设置/未设置`，可据此确认。
 
 **Q：本地运行提示 `NOTIFY: 未配置 Webhook，使用青龙 notify.py`？**
-本地没有青龙的 `notify.py`，且未配置 `AGENTROUTER_WEBHOOK_URL` 时会出现；配置 Webhook 后会优先走 Webhook。青龙环境同理：Webhook 未配置或失败时才回退 `notify.py`。
+本地没有青龙的 `notify.py`，且未配置 `FEISHU_WEBHOOK_URL` 时会出现；配置 Webhook 后会优先走 Webhook。青龙环境同理：Webhook 未配置或失败时才回退 `notify.py`。
 
-**Q：提示 `FEISHU_FAILED: 未配置 AGENTROUTER_WEBHOOK_URL`？**
+**Q：提示 `FEISHU_FAILED: 未配置 FEISHU_WEBHOOK_URL`？**
 脚本运行进程没有读到该变量。注意 `VAR=value` 不会传给子进程，环境变量文件需写 `export VAR=...`，或使用 `set -a; source env文件; set +a`；每个新终端都要重新加载。
 
 **Q：签到前余额一直是“未知”？**
