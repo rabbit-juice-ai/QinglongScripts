@@ -168,6 +168,34 @@ UNICOM_FEISHU_WEBHOOK 已配 → 直接 POST 飞书
 
 ### 顺带修的 bug
 
+**1. `notify.py` 的 `feishu_bot()` 缺 Content-Type**
+
+原来 `requests.post(url, data=json.dumps(data))` 没带 `Content-Type: application/json`，
+部分网关按表单解析，返回 `19001 param invalid`。已补上并加 15 秒超时。
+
+**2. `notify.py` 的 `one()` 会让任务卡死不结束**
+
+`send()` 默认 `HITOKOTO=True`，会调用 `one()` 请求 `https://v1.hitokoto.cn/` 取一言。
+该函数**没有超时、没有 try/except**：
+
+```python
+def one() -> str:
+    res = requests.get("https://v1.hitokoto.cn/").json()   # 无 timeout
+    return res["hitokoto"] + "    ----" + res["from"]
+```
+
+青龙容器连不上这个域名时，`send()` 永久阻塞，日志表现为「所有模块跑完但任务不结束」。
+2026-12-01 20:00 那次就是这个原因。
+
+修复：
+
+- `one()` 加 `timeout=3` + 异常兜底，失败返回空串
+- 一言为空时不再多拼两个换行
+- `do_notify()` 里调用 `notify.send` 改到守护线程执行，`join(30)` 兜底；
+  超过 30 秒打印警告后继续结束，绝不让任务卡住
+
+### 顺带修的 bug（原始版本）
+
 `notify.py` 里 `feishu_bot()` 原来 `requests.post(url, data=json.dumps(data))` **没带 `Content-Type: application/json`**，部分网关会按表单解析导致 `19001 param invalid`。已补上，并加了 15 秒超时。
 
 ## 已知限制

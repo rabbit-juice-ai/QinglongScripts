@@ -995,11 +995,16 @@ def custom_notify(title: str, content: str) -> None:
 def one() -> str:
     """
     获取一条一言。
+    注意：原实现无超时、无异常捕获，网络不通时会让整个 send() 永久阻塞，
+    任务日志因此"跑完不结束"。这里加 3 秒超时与兜底。
     :return:
     """
-    url = "https://v1.hitokoto.cn/"
-    res = requests.get(url).json()
-    return res["hitokoto"] + "    ----" + res["from"]
+    try:
+        url = "https://v1.hitokoto.cn/"
+        res = requests.get(url, timeout=3).json()
+        return str(res.get("hitokoto", "")) + "    ----" + str(res.get("from", ""))
+    except Exception:
+        return ""
 
 
 def add_notify_function():
@@ -1091,7 +1096,10 @@ def send(title: str, content: str, ignore_default_config: bool = False, **kwargs
             return
 
     hitokoto = push_config.get("HITOKOTO")
-    content += "\n\n" + one() if hitokoto != "false" else ""
+    if hitokoto != "false":
+        quote = one()
+        if quote:
+            content += "\n\n" + quote
 
     notify_function = add_notify_function()
     ts = [

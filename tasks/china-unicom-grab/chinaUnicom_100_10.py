@@ -5788,9 +5788,24 @@ def do_notify(users):
             sent = None
         if sent is None:
             try:
+                import threading as _th
                 from notify import send
-                send(title, content)
-                print(f"推送成功 (内容长度: {len(content)})")
+
+                def _run():
+                    try:
+                        send(title, content)
+                    except Exception as e:
+                        print(f"推送失败，可能未配置 notify.py: {str(e)}")
+
+                # notify.py 的 send 里可能有阻塞调用（如无超时的外网请求），
+                # 用守护线程 + 30 秒上限兜底，绝不让任务卡在这里不结束。
+                t = _th.Thread(target=_run, name="unicom_notify", daemon=True)
+                t.start()
+                t.join(30)
+                if t.is_alive():
+                    print("⚠️ notify.py 推送超过 30 秒未返回，已放弃等待（任务继续结束）")
+                else:
+                    print(f"推送调用已返回 (内容长度: {len(content)})")
             except Exception as e:
                 print(f"推送失败，可能未配置 notify.py: {str(e)}")
     else:
