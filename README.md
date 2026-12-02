@@ -69,7 +69,7 @@ QinglongScripts/
 └── tools/
     └── unicom-token/
         ├── README.md               # 工具说明
-        └── 源码/
+        └── src/
             ├── unicom_token.py     # 命令行版
             └── unicom_token_web.py # 网页版
 ```
