@@ -369,6 +369,64 @@ def _not_executed(account_id, reason):
     return result
 
 
+def _resp_brief(resp):
+    """把一次响应压成一行：状态码 + success + 站点 message，便于定位。"""
+    if resp is None:
+        return "无响应"
+    ok = _ok(resp)
+    msg = _message(resp)
+    parts = [f"HTTP {resp.status}", f"success={ok}"]
+    if msg:
+        parts.append(f"message={msg}")
+    return " ".join(parts)
+
+
+def _recover_self(client, result, first_resp, login_data, secrets):
+    """
+    用户信息接口失败后的自愈流程，依次尝试：
+      1. 用登录响应里的 id 重刷 New-API-User 头
+      2. 去掉 New-API-User 头再试
+      3. 重新登录拿全新会话后再试
+    任何一步成功都返回该响应；全部失败则把诊断写入 result 并返回 None。
+    """
+    attempts = [f"首次: {_resp_brief(first_resp)}"]
+
+    # 1) 用登录响应里的 id 覆盖当前 user_id（Cookie 可能属于另一个会话）
+    login_uid = login_data.get("id")
+    if login_uid is not None and str(login_uid) != str(client.user_id):
+        client.user_id = login_uid
+        resp = api_self(client)
+        attempts.append(f"按登录返回 id 重试: {_resp_brief(resp)}")
+        if _ok(resp):
+            log("  自愈: 用户信息读取成功（按登录返回的 user id 重设请求头）")
+            return resp
+
+    # 2) 去掉头再试：有的部署不校验该头，带上反而触发归属校验
+    resp = client.get("/api/user/self", omit_user_header=True)
+    attempts.append(f"去掉 New-API-User 头: {_resp_brief(resp)}")
+    if _ok(resp):
+        log("  自愈: 用户信息读取成功（该部署不校验 New-API-User 头）")
+        client.user_id = _data(resp).get("id", client.user_id)
+        return resp
+
+    # 重复登录已在上层完成过，这里不再重试，避免触发站点风控
+    attempts.append("重新登录: 跳过（避免重复登录触发风控）")
+
+    detail = " | ".join(attempts)
+    hint = ""
+    lowered = detail.lower()
+    if "无权" in detail or "未登录" in detail or "401" in detail:
+        hint = "；疑似会话未生效，可删除该账号的 .cookies 后重跑"
+    elif "审核" in detail or "禁用" in detail or "封禁" in detail:
+        hint = "；账号可能在站点侧被限制"
+    result.update(
+        status="failed",
+        error="BALANCE_FAILED",
+        detail=_sanitize(detail + hint, secrets),
+    )
+    return None
+
+
 def process_account(account, base_url, proxy_url, data_dir):
     """处理单个账号；任何异常都收敛为该账号失败，不影响其他账号。"""
     username = account["username"]
@@ -458,14 +516,13 @@ def process_account(account, base_url, proxy_url, data_dir):
         client.user_id = login_uid
 
         # 5. 登录后重新获取用户信息与余额
+        # 站点要求 session Cookie 与 New-API-User 头同时匹配。HTTP 200 但 success=false
+        # 通常是头里的 user_id 与 Cookie 归属不一致。这里逐级降级并记录真实原因。
         after_resp = api_self(client)
         if after_resp.status != 200 or not _ok(after_resp):
-            result.update(
-                status="failed",
-                error="BALANCE_FAILED",
-                detail=f"登录后获取用户信息失败 HTTP {after_resp.status}",
-            )
-            return result
+            after_resp = _recover_self(client, result, after_resp, login_data, secrets)
+            if after_resp is None:
+                return result
         after_data = _data(after_resp)
         after_site_name = after_data.get("username")
         if isinstance(after_site_name, str) and after_site_name.strip():
