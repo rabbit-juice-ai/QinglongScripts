@@ -158,6 +158,28 @@ data/
 **Q：提示 `FEISHU_FAILED: 未配置 FEISHU_WEBHOOK_URL`？**
 脚本运行进程没有读到该变量。注意 `VAR=value` 不会传给子进程，环境变量文件需写 `export VAR=...`，或使用 `set -a; source env文件; set +a`；每个新终端都要重新加载。
 
+**Q：提示 `BALANCE_FAILED` 且 message 为空？**
+
+先看「诊断」那一行。`HTTP 200 success=False` 配合空 message，通常意味着返回体不是 JSON
+（代理或 WAF 的拦截页、验证页）。脚本会把响应体开头一并打印，形如：
+
+```
+失败原因: BALANCE_FAILED
+诊断: 首次: HTTP 200 success=False 非JSON body='<html>Blocked by Cloudflare</html>'
+```
+
+对照判断：
+
+| 诊断特征 | 含义 | 处理 |
+|:---|:---|:---|
+| `非JSON body='<html>...'` | 出口 IP 被 WAF 拦 | 换代理节点，或确认代理是否改了响应 |
+| `message=无权进行此操作，未登录且未提供 access token` | Cookie 没带上 | 检查会话文件权限、`data/` 是否可写 |
+| `message=无权进行此操作，New-Api-User 与登录用户不匹配` | 头里的 user id 是旧的 | 删 `sessions/*.cookies` 与同名 `.json` 后重跑 |
+| 直连正常、走代理失败 | 代理链路问题 | 换节点或绕过代理 |
+
+> 实测：同一账号在本机直连与带浏览器 UA 的情况下均返回 `success=True`，
+> 说明账号与凭据本身没问题，差异只在出口网络。
+
 **Q：签到前余额一直是“未知”？**
 说明运行开始时保存的会话未被站点接受。本站要求 `session` Cookie 与正确的 `New-API-User` 头同时匹配；脚本在登录后会把 user_id 保存到会话附属文件，第二次运行起才能复用会话读取签到前余额。首次运行（或会话过期）为未知属正常，脚本不会用历史余额冒充。
 

@@ -369,8 +369,13 @@ def _not_executed(account_id, reason):
     return result
 
 
-def _resp_brief(resp):
-    """把一次响应压成一行：状态码 + success + 站点 message，便于定位。"""
+def _resp_brief(resp, secrets=None):
+    """
+    把一次响应压成一行，便于定位。
+
+    失败时务必带上「解析状态」和响应体开头：HTTP 200 但 success=false 且 message 为空，
+    通常意味着返回的不是 JSON（代理/WAF 拦截页、验证页等），只看状态码无法分辨。
+    """
     if resp is None:
         return "无响应"
     ok = _ok(resp)
@@ -378,6 +383,15 @@ def _resp_brief(resp):
     parts = [f"HTTP {resp.status}", f"success={ok}"]
     if msg:
         parts.append(f"message={msg}")
+    if not ok:
+        if resp.json_data is None:
+            parts.append("非JSON")
+        raw = _sanitize(resp.text or "", secrets or [])
+        raw = raw.replace("\n", " ").replace("\r", " ")
+        if raw:
+            parts.append(f"body={raw[:120]!r}")
+        else:
+            parts.append("body=空")
     return " ".join(parts)
 
 
@@ -389,21 +403,21 @@ def _recover_self(client, result, first_resp, login_data, secrets):
       3. 重新登录拿全新会话后再试
     任何一步成功都返回该响应；全部失败则把诊断写入 result 并返回 None。
     """
-    attempts = [f"首次: {_resp_brief(first_resp)}"]
+    attempts = [f"首次: {_resp_brief(first_resp, secrets)}"]
 
     # 1) 用登录响应里的 id 覆盖当前 user_id（Cookie 可能属于另一个会话）
     login_uid = login_data.get("id")
     if login_uid is not None and str(login_uid) != str(client.user_id):
         client.user_id = login_uid
         resp = api_self(client)
-        attempts.append(f"按登录返回 id 重试: {_resp_brief(resp)}")
+        attempts.append(f"按登录返回 id 重试: {_resp_brief(resp, secrets)}")
         if _ok(resp):
             log("  自愈: 用户信息读取成功（按登录返回的 user id 重设请求头）")
             return resp
 
     # 2) 去掉头再试：有的部署不校验该头，带上反而触发归属校验
     resp = client.get("/api/user/self", omit_user_header=True)
-    attempts.append(f"去掉 New-API-User 头: {_resp_brief(resp)}")
+    attempts.append(f"去掉 New-API-User 头: {_resp_brief(resp, secrets)}")
     if _ok(resp):
         log("  自愈: 用户信息读取成功（该部署不校验 New-API-User 头）")
         client.user_id = _data(resp).get("id", client.user_id)
@@ -629,7 +643,10 @@ def build_summary(results, enabled_count, use_display=False):
         lines.append(f"最新余额: {_fmt_balance(result['after'], unit)}")
         lines.append(f"余额变化: {_fmt_change(result['change'], unit)}")
         if result.get("error"):
-            lines.append(f"失败原因: {result['error']} {result.get('detail', '')}".strip())
+            lines.append(f"失败原因: {result['error']}")
+            if result.get("detail"):
+                # 详情单独成行，避免长响应体把整段挤在一行里难以阅读
+                lines.append(f"诊断: {result['detail']}")
         lines.append("")
 
     ok_count = sum(1 for r in results if r["status"] == "ok")
