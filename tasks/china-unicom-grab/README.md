@@ -1,16 +1,54 @@
 # 中国联通抢兑 100-10 话费券
 
-基于 [`smallfawn/QLScriptPublic`](https://github.com/smallfawn/QLScriptPublic) 的 `daily/chinaUnicom.py`（v1.0.5）修改，
-只改了 4 处，其余 5700 行未动。
+基于 [`smallfawn/QLScriptPublic`](https://github.com/smallfawn/QLScriptPublic) 的 `daily/chinaUnicom.py`（v1.0.5）修改。
+上游 5700 行未动，本地改动集中在抢兑逻辑、失效模块开关与死代码清理，见下方两张表。
 
-## 与上游的差异
+## 与上游的差异（抢兑相关）
 
 | # | 位置 | 改动 | 原因 |
 |:---:|:---|:---|:---|
 | 1 | `globalConfig.sign_config` | `run_grab_coupon`: `False` → `True` | 不开这个，任务到点只打印「已被子开关关闭，跳过」，不会报错 |
-| 2 | 第 181 行 | 新增 `GRAB_PATTERN` 正则常量 | 上游是子串匹配 `"10" in p_name`，会同时命中「100元话费券」「满50减10」，锁错券 |
-| 3 | 第 893 行 | 匹配条件 `str(GRAB_AMOUNT) in p_name and (...)` → `GRAB_PATTERN.search(p_name)` | 精确匹配「满100减10」，排除 `满100减100`、`满1000减10` 等 |
-| 4 | 第 872 / 915 行 | 场次日志打印每场时间与商品数；未匹配时打印全场奖品名 | 排查「有没有 10 点/18 点场」「奖品真实名称」 |
+| 2 | 常量区 | 新增 `GRAB_PATTERN` 正则常量 | 上游是子串匹配 `"10" in p_name`，会同时命中「100元话费券」「满50减10」，锁错券 |
+| 3 | `sign_grabCoupon` | 匹配条件 `str(GRAB_AMOUNT) in p_name and (...)` → `GRAB_PATTERN.search(p_name)` | 精确匹配「满100减10」，排除 `满100减100`、`满1000减10` 等 |
+| 4 | `sign_grabCoupon` | 场次日志打印每场时间与商品数；未匹配时打印全场奖品名 | 排查「有没有 10 点/18 点场」「奖品真实名称」 |
+
+## 本地维护记录（2026-12-05 清理与修复）
+
+复查全脚本 211 个方法、134 个接口后做的改动，脚本从 5978 行降到 5605 行（净 −373 行）。
+
+### 删除的死代码
+
+| 位置 | 规模 | 判定依据 |
+|:---|:---:|:---|
+| `vote_cloud()` | 31 行 | 可达性分析：全脚本 0 处调用，唯一的引用方是它自己 |
+| `WOCARE_ACTIVITIES` | 5 行 | 常量 0 引用；`ltzf_task` 里内联复制了同一份活动列表 |
+| `cloudDiskUrls`：`onLine` / `query` / `aiMoveFile` / `vote` | 4 个键 | 从未经 `cloudRequest()` 调用，也无 `cloudDiskUrls[...]` 直接取用 |
+| `cloudRequest` 的 `elif url_name == 'aiMoveFile'` 分支 | 15 行 | URL 键删除后该分支再无可能命中 |
+
+### 修复的失效功能
+
+| 功能 | 原状态 | 现状 |
+|:---|:---|:---|
+| 联通祝福 `ltzf_task` | 默认开启，但 `wocare.unisk.cn` 已 **NXDOMAIN**（AliDNS + Cloudflare DoH 双查一致），每次运行白等一次 DNS 超时 | `enable_ltzf` 默认改 `False`，`.get()` 兜底也改 `False`；日志明确写「服务端已下线」 |
+| 新疆每日打卡 `xj_do_draw` | 写死 `"Jan2026Act"`，跨月后一直打已下线场次 | 改用 `XJ_ACTIVITY_ID`（按当前月自动生成，现为 `Dec2026Act`） |
+
+### 已整块移除的失效功能（2026-12-05）
+
+三项功能经实测确认在服务端已不可用，且无法在客户端修复，整块删除而非留开关：
+
+| 功能 | 规模 | 移除原因 |
+|:---|:---:|:---|
+| 新疆客户日秒杀 `xj_usersday_task` | 18 行 | 接口新增必填 `flagBtn`，缺合法取值；只在每月 19–25 日触发，盲发必 500 |
+| 河南商都 `shangdu_task_main` / `shangdu_get_sign_status` / `shangdu_sign_retry` | 80 行 | `app.shangdu.com` CNAME 到 `uniwaf.com`，根路径 404、API 路径持续 **502 Bad Gateway** |
+| 云南生活 `yunnan_life_task` 及 10 个配套方法 + 6 个 `YUNNAN_LIFE_*` 常量 | 192 行 | `wsm.wx.yn10010.com` 全站 **412**，返回瑞数类动态 JS 挑战页，纯 `requests` 无法通过 |
+
+连带清理：`regional_task` 去掉河南/云南分支，现仅保留新疆；`xj_task_main` 去掉客户日调用分支。脚本 5932 → 5605 行。
+
+> 若日后联通恢复商都/云南服务，可从上游 `smallfawn/QLScriptPublic` 的 `daily/chinaUnicom.py` 取回对应方法块。
+
+> 联通阅读 `enable_woread` 默认 `False` 属正常配置，并非失效：接口 `10010.woread.com.cn` 存活。
+
+## 抢兑面额匹配
 
 默认正则：
 
@@ -37,7 +75,7 @@
 
 | 文件 | 说明 |
 |:---|:---|
-| `chinaUnicom_100_10.py` | 主脚本，5839 行，287 KB |
+| `chinaUnicom_100_10.py` | 主脚本，5605 行，271 KB |
 
 ## 时序与重试（2026-12-01 实测修正）
 

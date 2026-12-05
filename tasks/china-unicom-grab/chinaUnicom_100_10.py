@@ -3,8 +3,8 @@
 中国联通 Python 版 v1.0.5
 new Env('中国联通');
 包含以下功能:
-1. 首页签到 (话费红包/积分)
-2. 联通祝福 (各类抽奖)
+1. 首页签到 (话费红包/积分) + 话费券抢兑
+2. ~~联通祝福~~ (wocare.unisk.cn 已下线，默认关闭)
 3. 天天领现金 (每日打卡/立减金)
 4. 权益超市 (任务/抽奖/浇水/领奖/全局库存缓存)
 5. 安全管家 (日常任务/积分领取)
@@ -12,7 +12,7 @@ new Env('中国联通');
 7. 联通阅读 (自动获取书籍/心跳阅读/抽奖/查红包)
 8. 联通爱听 (积分任务/自动签到/阅读挂机/分享任务)
 9. 沃云手机 (签到/任务/抽奖)
-10. 区域专区 (自动识别新疆/河南/云南执行特有任务)
+10. 区域专区 (仅新疆；河南商都 502、云南生活 412 已移除)
 
 更新说明:
 
@@ -98,7 +98,7 @@ globalConfig = {
     # --- 1. 功能总开关 (True=开启, False=关闭) ---
     "enable_sign": True,          # 首页签到 (🔺总开关, 含签到/任务/抢话费券)
     "enable_ttlxj": True,         # 天天领现金
-    "enable_ltzf": True,          # 联通祝福
+    "enable_ltzf": False,         # 联通祝福（wocare.unisk.cn 已 NXDOMAIN，服务下线，默认关闭）
     "enable_woread": False,        # 联通阅读
     "enable_security": True,      # 安全管家
     "enable_ltyp": True,          # 联通云盘
@@ -153,11 +153,6 @@ WOCARE_CONSTANTS = {
 	"anotherEncryptionKey": "f4cd4ffeb5554586acf65ba7110534f5",
 	"minRetries": "1"
 }
-WOCARE_ACTIVITIES = [
-	{"name": "星座配对", "id": 2},
-	{"name": "大转盘", "id": 3},
-	{"name": "盲盒抽奖", "id": 4}
-]
 AITING_BASE_URL = "https://pcc.woread.com.cn"
 AITING_SIGN_KEY_APPKEY = "7ZxQ9rT3wE5sB2dF"
 AITING_SIGN_KEY_API = "woread!@#qwe1234"
@@ -167,15 +162,6 @@ AITING_AES_KEY = "j2K81755sxV12wFx"
 AITING_AES_IV = "16-Bytes--String"
 WOREAD_KEY = "woreadst^&*12345"
 ADDREADTIME_AES_KEY = "UNS#READDAY39COM"
-YUNNAN_LIFE_BASE_URL = "https://wsm.wx.yn10010.com"
-YUNNAN_LIFE_ACT_ID = "47191519589909"
-YUNNAN_LIFE_SIGN_SALT = "ltynsh@sd23kjkgj2mbnfa0"
-YUNNAN_LIFE_ACCESS_KEY = "ltynsh"
-YUNNAN_LIFE_TO_URL = "https://wsm.wx.yn10010.com/micropage/orderPages/newYear/2025newYearsDay?channelId=1001010"
-YUNNAN_LIFE_TASKS = [
-    {"taskName": "每日签到", "taskCode": "DAILY_SIGN"},
-    {"taskName": "浏览年终大回馈,好礼多多", "taskCode": "BROWSE_5TOWNS"},
-]
 # ---- 抢兑开关与面额（全部走环境变量，不用改代码）----
 # UNICOM_GRAB_ENABLE : 是否抢兑。留空则沿用 globalConfig.sign_config.run_grab_coupon
 # UNICOM_GRAB_FACE   : 券面额，单位元，如 10 / 18 / 5。留空则沿用 UNICOM_GRAB_AMOUNT
@@ -1990,11 +1976,9 @@ class UserService:
     def init_cloud_urls(self):
         if not hasattr(self, 'cloudDiskUrls'):
             self.cloudDiskUrls = {
-                'onLine': "https://m.client.10010.com/mobileService/onLine.htm",
                 'getTicketByNative': "https://m.client.10010.com/edop_ng/getTicketByNative",
                 'userticket': "https://panservice.mail.wo.cn/api-user/api/user/ticket",
                 'ltypDispatcher': "https://panservice.mail.wo.cn/wohome/dispatcher",
-                'query': "https://m.jf.10010.com/jf-external-application/page/query",
                 'taskDetail': "https://m.jf.10010.com/jf-external-application/jftask/taskDetail",
                 'taskRecords': "https://m.jf.10010.com/jf-external-application/jftask/taskRecords",
                 'dosign': "https://m.jf.10010.com/jf-external-application/jftask/sign",
@@ -2007,13 +1991,11 @@ class UserService:
                 'userInfo': "https://m.jf.10010.com/jf-external-application/jftask/userInfo",
                 'ai_query': "https://panservice.mail.wo.cn/wohome/ai/assistant/query",
                 'lottery_times': "https://panservice.mail.wo.cn/activity/lottery/lottery-times",
-                'aiMoveFile': "https://panservice.mail.wo.cn/wohome/open/v1/ai/moveFile2SystemFolder",
                 'activityUpload2C': "https://du.smartont.net:8443/openapi/client/upload2C",
                 'queryPhoneLocation': "https://panservice.mail.wo.cn/api-user/user/info/query",
                 'getScanState': "https://s.pan.wo.cn/wohome/intelligentClean/getScanStateAndResult",
                 'getCleanData': "https://s.pan.wo.cn/wohome/intelligentClean/getCleanData",
                 'batchClean': "https://s.pan.wo.cn/wohome/intelligentClean/batchClean",
-                'vote': "https://panservice.mail.wo.cn/activity/activity-task/vote",
                 'secretKey': "https://m.jf.10010.com/jf-external-application/jftask/getSecretKey",
                 'taskFinish': "https://panservice.mail.wo.cn/activity/member-point/v1/task/finish",
             }
@@ -2073,21 +2055,6 @@ class UserService:
              headers.update({
                  'X-YP-Access-Token': self.cloudDisk.userToken, 'source-type': 'woapi', 'clientId': '1001000165',
                  'token': self.cloudDisk.userToken, 'X-YP-Client-Id': '1001000165',
-             })
-        elif url_name == 'aiMoveFile':
-             headers.update({
-                 'X-YP-Device-Id': 'yOH1Y2/Ck5tBHRRBEAPCoGRGBOHCob7I',
-                 'app-type': 'liantongyunpanapp',
-                 'Access-Token': self.cloudDisk.userToken,
-                 'Client-Id': '1001000035',
-                 'App-Version': 'yp-app/5.1.0',
-                 'Sys-Version': 'Android/15',
-                 'User-Agent': 'LianTongYunPan/5.1.0 (Android 15)',
-                 'X-YP-Client-Id': '1001000035',
-                 'X-YP-Access-Token': self.cloudDisk.userToken,
-                 'oaid': '00000000',
-                 'Content-Type': 'application/json;charset=utf-8',
-                 'Origin': 'https://panservice.mail.wo.cn',
              })
         elif url_name.startswith('cloud_') or 'shareCard' in url_name:
              current_token = getattr(self.cloudDisk, 'userToken', '')
@@ -2834,38 +2801,6 @@ class UserService:
                 self.log(f"云盘任务: 已通过官方删除接口补充清理{deleted}个[{self.get_cloud_upload_name_cloud()}]系列文件")
         self.cloudDisk.uploadedFileCount = 0
         self.log("云盘任务: 云盘重复文件清理完成")
-
-    def vote_cloud(self):
-        token = getattr(self.cloudDisk, 'userToken', '')
-        if not token:
-            return
-        ypid_list = getattr(self.cloudDisk, 'ypid_list', [])
-        if not ypid_list:
-            return
-        headers = {
-            'Accept': 'application/json, text/plain, */*',
-            'Content-Type': 'application/json',
-            'User-Agent': "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) LianTongYunPan/4.0.2 (iPhone; iOS 16.6)",
-            'Sec-Fetch-Mode': 'cors',
-            'clientId': '1001000165',
-            'Origin': 'https://panservice.mail.wo.cn',
-            'Sec-Fetch-Dest': 'empty',
-            'Sec-Fetch-Site': 'same-origin',
-            'X-YP-Access-Token': token, 'token': token,
-            'X-YP-Client-Id': '1001000165',
-            'X-SH-Access-Token': '',
-            'source-type': 'woapi',
-        }
-        for idx in range(3):
-            try:
-                self.session.post(
-                    self.cloudDiskUrls['vote'], json={"activityId": "MjQ=", "id": random.choice(ypid_list)},
-                    headers=headers, timeout=10,
-                )
-                self.log(f"云盘任务: 第{idx + 1}次投票")
-            except Exception as e:
-                self.log(f"云盘任务: 第{idx + 1}次投票失败: {e}")
-            time.sleep(1)
 
     def build_cloud_lottery_headers(self):
         token = getattr(self.cloudDisk, 'userToken', '')
@@ -4764,17 +4699,13 @@ class UserService:
         self.wostore_cloud_draw(user_token)
 
     def regional_task(self, is_query_only=False):
-        """区域专区任务入口"""
+        """区域专区任务入口（仅新疆；河南商都 502、云南生活 412 已移除）"""
         is_xinjiang = False
-        is_henan = False
-        is_yunnan = False
         if hasattr(self, 'city_info') and self.city_info and isinstance(self.city_info, list):
             try:
                 for city in self.city_info:
                     pro_name = city.get('proName', '')
                     if "新疆" in pro_name: is_xinjiang = True
-                    if "河南" in pro_name: is_henan = True
-                    if "云南" in pro_name: is_yunnan = True
             except: pass
         if is_query_only:
             self.log("==== 区域专区 (查询模式) ====")
@@ -4788,219 +4719,10 @@ class UserService:
                             self.xj_query_monthly_draw_records(token)
                 except Exception as e:
                     self.log(f"新疆专区: [查询模式] 查询每月抽奖记录异常 {e}")
-            if is_henan:
-                is_signed = self.shangdu_get_sign_status()
-                if is_signed is True:
-                    self.log("河南商都: [状态查询] 今日已签到")
-                elif is_signed is False:
-                    self.log("河南商都: [状态查询] 今日未签到")
-                else:
-                    self.log("河南商都: [状态查询] 查询失败")
-            if is_yunnan:
-                self.yunnan_life_task(is_query_only=True)
             return
         if is_xinjiang:
             self.log("==== 新疆专区 ====")
             self.xj_task_main()
-        if is_henan:
-            self.log("==== 河南商都 ====")
-            self.shangdu_task_main()
-        if is_yunnan:
-            self.log("==== 云南生活 ====")
-            self.yunnan_life_task()
-
-    def yunnan_life_base_headers(self, token=None, extra=None):
-        headers = {
-            "Referer": "https://wsm.wx.yn10010.com/",
-            "Sec-Fetch-Dest": "empty",
-            "Sec-Fetch-Mode": "cors",
-            "Sec-Fetch-Site": "same-origin",
-            "Content-Type": "application/json;charset=UTF-8",
-            "Accept-Language": "zh-CN,en-US;q=0.8",
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 unicom{version:iphone_c@12.1001};ltst;OSVersion/16.6",
-        }
-        if token:
-            headers["token"] = token
-        if extra:
-            headers.update(extra)
-        return headers
-
-    def yunnan_life_calc_sign(self, payload):
-        parts = []
-        for key in sorted(payload.keys()):
-            value = payload[key]
-            if isinstance(value, dict):
-                encoded = quote(json.dumps(value, ensure_ascii=False, separators=(',', ':')), safe="")
-            else:
-                encoded = quote(str(value), safe="")
-            parts.append(f"{key}={encoded}")
-        raw = "&".join(parts).lower() + YUNNAN_LIFE_SIGN_SALT
-        return hashlib.md5(hashlib.md5(raw.encode('utf-8')).hexdigest().encode('utf-8')).hexdigest()
-
-    def yunnan_life_signed_headers(self, token, payload):
-        return self.yunnan_life_base_headers(token, {
-            "Origin": YUNNAN_LIFE_BASE_URL,
-            "accessKeyId": YUNNAN_LIFE_ACCESS_KEY,
-            "time": str(round(time.time() * 1000)),
-            "sign": self.yunnan_life_calc_sign(payload),
-        })
-
-    def yunnan_life_get_ticket(self):
-        if not self.ecs_token:
-            return None
-        try:
-            res = self.session.get(
-                "https://m.client.10010.com/mobileService/openPlatform/openPlatLineNew.htm",
-                params={
-                    "to_url": YUNNAN_LIFE_TO_URL,
-                    "amp;s": "100000425",
-                    "amp;boothCode": "YN-QCQYCS245",
-                    "amp;boothAccessMode": "24",
-                },
-                headers={
-                    "Cookie": f"ecs_token={self.ecs_token}",
-                    "Referer": "https://wsm.wx.yn10010.com/",
-                    "Accept-Language": "zh-CN,zh-Hans;q=0.9",
-                    "Sec-Fetch-Mode": "navigate",
-                    "Sec-Fetch-Dest": "document",
-                    "Sec-Fetch-Site": "cross-site",
-                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                    "User-Agent": self.yunnan_life_base_headers().get("User-Agent"),
-                },
-                allow_redirects=False,
-                timeout=15,
-            )
-            location = res.headers.get("Location", "")
-            match = re.search(r'ticket=([^&]+)', location)
-            return match.group(1) if match else None
-        except Exception as e:
-            self.log(f"云南生活: 获取 ticket 异常: {e}")
-            return None
-
-    def yunnan_life_get_token(self, ticket):
-        if not ticket:
-            return None
-        try:
-            resp = self.session.get(
-                f"{YUNNAN_LIFE_BASE_URL}/2b2c-mobile/getPhoneNumber",
-                params={"ticket": ticket},
-                headers=self.yunnan_life_base_headers(extra={"Content-Type": "application/json;charset=gb2312"}),
-                timeout=15,
-            )
-            token = resp.headers.get("token") or resp.headers.get("Token")
-            if not token:
-                try:
-                    data = resp.json()
-                except Exception:
-                    data = {}
-                token = data.get("token") or data.get("data", {}).get("token")
-            if not token:
-                self.log(f"云南生活: 未找到 token，响应: {resp.text[:160]}")
-                return None
-            return token if str(token).startswith("Bearer ") else f"Bearer {token}"
-        except Exception as e:
-            self.log(f"云南生活: 获取 token 异常: {e}")
-            return None
-
-    def yunnan_life_login(self):
-        ticket = self.yunnan_life_get_ticket()
-        if not ticket:
-            self.log("云南生活: 获取 ticket 失败")
-            return None
-        token = self.yunnan_life_get_token(ticket)
-        if not token:
-            self.log("云南生活: 获取 token 失败")
-            return None
-        return token
-
-    def yunnan_life_do_task(self, token, payload):
-        task_name = payload.get("taskName", payload.get("taskCode", "未知任务"))
-        try:
-            res = self.session.post(
-                f"{YUNNAN_LIFE_BASE_URL}/2b2c-mobile/activity/task/addTaskUser",
-                data=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                headers=self.yunnan_life_signed_headers(token, payload),
-                timeout=15,
-            ).json()
-            if res.get("resultCode") == "0000":
-                self.log(f"云南生活: ✅ {task_name}")
-            else:
-                self.log(f"云南生活: ❌ {task_name}: {res.get('resultMsg', '')}")
-        except Exception as e:
-            self.log(f"云南生活: [{task_name}] 异常: {e}")
-
-    def yunnan_life_do_lottery(self, token, times=2):
-        payload = {"actId": YUNNAN_LIFE_ACT_ID, "boothCode": ""}
-        headers = self.yunnan_life_base_headers(token, {"Origin": YUNNAN_LIFE_BASE_URL})
-        for i in range(times):
-            try:
-                res = self.session.post(
-                    f"{YUNNAN_LIFE_BASE_URL}/2b2c-mobile/acttmpl/lottery/actLuckyDrawy",
-                    data=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                    headers=headers,
-                    timeout=15,
-                ).json()
-                if res.get("resultCode") == "0000":
-                    self.log(f"云南生活: ✅ 第{i + 1}次抽奖请求成功")
-                else:
-                    self.log(f"云南生活: ❌ 第{i + 1}次抽奖失败: {res.get('resultMsg', '')}")
-            except Exception as e:
-                self.log(f"云南生活: 第{i + 1}次抽奖异常: {e}")
-            if i < times - 1:
-                time.sleep(2)
-
-    def yunnan_life_get_lottery_results(self, token):
-        try:
-            resp = self.session.get(
-                f"{YUNNAN_LIFE_BASE_URL}/2b2c-mobile/acttmpl/lottery/getUserRecordListActInfo",
-                params={"actId": YUNNAN_LIFE_ACT_ID, "periodId": YUNNAN_LIFE_ACT_ID},
-                headers=self.yunnan_life_base_headers(token, {"Content-Type": "application/json;charset=gb2312"}),
-                timeout=15,
-            )
-            data = resp.json()
-            today = datetime.now().strftime("%Y-%m-%d")
-            awards = []
-            for item in data.get("data", {}).get("recordList", []):
-                if str(item.get("createTime", "")).startswith(today):
-                    awards.append(item.get("awardName", "未知"))
-            if awards:
-                for award in awards:
-                    self.log(f"云南生活: 🎁 抽奖结果 - {award}", notify=True)
-            else:
-                self.log("云南生活: 今日暂无抽奖记录")
-        except Exception as e:
-            self.log(f"云南生活: 查询抽奖结果异常: {e}")
-
-    def yunnan_life_get_bean_balance(self, token):
-        try:
-            payload = {}
-            res = self.session.post(
-                f"{YUNNAN_LIFE_BASE_URL}/user/beans/api/getTotalAvailableBeansByPhone",
-                data=json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
-                headers=self.yunnan_life_signed_headers(token, payload),
-                timeout=15,
-            ).json()
-            if res.get("resultCode") == "0000":
-                self.log(f"云南生活: 💰 当前云豆余额: {res.get('data', 0)}", notify=True)
-            else:
-                self.log(f"云南生活: 获取云豆失败: {res.get('resultMsg', '')}")
-        except Exception as e:
-            self.log(f"云南生活: 查询云豆异常: {e}")
-
-    def yunnan_life_task(self, is_query_only=False):
-        token = self.yunnan_life_login()
-        if not token:
-            return
-        if is_query_only:
-            self.log("云南生活: [查询模式] 查询云豆余额")
-            self.yunnan_life_get_bean_balance(token)
-            return
-        for task in YUNNAN_LIFE_TASKS:
-            self.yunnan_life_do_task(token, task)
-            time.sleep(2)
-        self.yunnan_life_do_lottery(token, times=2)
-        self.yunnan_life_get_lottery_results(token)
-        self.yunnan_life_get_bean_balance(token)
 
     def xj_task_main(self):
         ticket_res = self.openPlatLineNew("https://zy100.xj169.com/touchpoint/openapi/jumpHandRoom1G?source=155&type=02")
@@ -5009,10 +4731,9 @@ class UserService:
             return
         token = self.xj_get_token(ticket_res.get("ticket"))
         if token:
-            self.xj_do_draw(token, "Jan2026Act")
-            day = datetime.now().day
-            if 19 <= day <= 25:
-                self.xj_usersday_task(token)
+            # 活动 ID 按月轮换（如 Jan2026Act / Dec2026Act），跟随 XJ_ACTIVITY_ID 自动推导，
+            # 不要再写死月份，否则跨月后每日打卡会一直打已下线的场次。
+            self.xj_do_draw(token, XJ_ACTIVITY_ID)
             self.xj_monthly_draw_task(token)
 
     def xj_get_token(self, ticket):
@@ -5047,17 +4768,6 @@ class UserService:
             self.log(f"新疆专区: 每日打卡 - {msg}", notify=True)
         except Exception as e:
             self.log(f"新疆专区: 打卡异常 {e}")
-
-    def xj_usersday_task(self, token):
-        try:
-            url = "https://zy100.xj169.com/touchpoint/openapi/marchAct/draw_UsersDay2025Act"
-            data = {"activityId": "usersDay2025Act", "prizeId": "hfq_twenty"}
-            headers = {"userToken": token, "User-Agent": XJ_USER_AGENT}
-            res = self.session.post(url, data=data, headers=headers).json()
-            msg = res.get('result', {}).get('msg') or res.get('result', {}).get('data') or "失败"
-            self.log(f"新疆客户日: 秒杀结果 - {msg}", notify=True)
-        except Exception as e:
-            self.log(f"新疆客户日: 秒杀异常 {e}")
 
     def xj_monthly_draw_once(self, token):
         headers = {
@@ -5147,89 +4857,6 @@ class UserService:
                 break
             time.sleep(random.uniform(1, 2))
         self.xj_query_monthly_draw_records(token)
-
-    def shangdu_get_sign_status(self):
-        try:
-            url = "https://app.shangdu.com/monthlyBenefit/v1/signIn/queryCumulativeSignAxis"
-            headers = {
-                "Origin": "https://app.shangdu.com",
-                "Referer": "https://app.shangdu.com/monthlyBenefit/index.html",
-                "edop_flag": "0", "Content-Type": "application/json"
-            }
-            res = self.session.post(url, json={}, headers=headers).json()
-            if res.get('result', {}).get('code') == "0000":
-                return res.get('result', {}).get('data', {}).get('todaySignFlag') == "1"
-            return None
-        except: return None
-
-    def shangdu_sign_retry(self):
-        try:
-            url = "https://app.shangdu.com/monthlyBenefit/v1/signIn/userSignIn"
-            headers = {
-                "Origin": "https://app.shangdu.com",
-                "Referer": "https://app.shangdu.com/monthlyBenefit/index.html",
-                "edop_flag": "0", "X-Requested-With": "XMLHttpRequest",
-                "Content-Type": "application/json"
-            }
-            res = self.session.post(url, json={}, headers=headers).json()
-            code = res.get('result', {}).get('code')
-            data = res.get('result', {}).get('data', {})
-            if code == "0000":
-                prize = data.get('prizeResp', {}).get('prizeName')
-                if prize: self.log(f"河南商都: 签到成功(重试) - 获得 {prize}", notify=True)
-                else: self.log("河南商都: 签到成功(重试)")
-            elif code == "0019":
-                self.log("河南商都: 重试仍返回重复签到")
-            else:
-                self.log(f"河南商都: A签到重试失败 - {res.get('result', {}).get('msg')}")
-        except Exception as e:
-            self.log(f"河南商都: 签到重试异常 {e}")
-
-    def shangdu_task_main(self):
-        if not self.ecs_token: return
-        url = f"https://m.client.10010.com/edop_ng/getTicketByNative?appId=edop_unicom_4b80047a&token={self.ecs_token}"
-        res = self.session.get(url).json()
-        ticket = res.get('result', {}).get('ticket')
-        if not ticket:
-            self.log("河南商都: 获取Ticket失败")
-            return
-        login_url = f"https://app.shangdu.com/monthlyBenefit/v1/common/config?ticket={ticket}"
-        headers_login = {
-             "Origin": "https://app.shangdu.com",
-             "Referer": "https://app.shangdu.com/monthlyBenefit/index.html",
-             "edop_flag": "0", "Accept": "application/json, text/plain, */*"
-        }
-        self.session.get(login_url, headers=headers_login)
-        time.sleep(1.5)
-        sign_url = "https://app.shangdu.com/monthlyBenefit/v1/signIn/userSignIn"
-        headers_sign = {
-             "Origin": "https://app.shangdu.com",
-             "Referer": "https://app.shangdu.com/monthlyBenefit/index.html",
-             "edop_flag": "0", "X-Requested-With": "XMLHttpRequest",
-             "Content-Type": "application/json"
-        }
-        res_sign = self.session.post(sign_url, json={}, headers=headers_sign).json()
-        code = res_sign.get('result', {}).get('code')
-        data = res_sign.get('result', {}).get('data', {})
-        if code == "0000":
-             if data.get('value') == "0001":
-                 self.log("河南商都: 签到失败 - Cookie无效")
-             else:
-                 prize = data.get('prizeResp', {}).get('prizeName', '已签到')
-                 self.log(f"河南商都: 签到结果 - {prize}", notify=True)
-        elif code == "0019":
-             time.sleep(1)
-             is_signed = self.shangdu_get_sign_status()
-             if is_signed is True:
-                 self.log("河南商都: 今日已签到")
-             elif is_signed is False:
-                 self.log("河南商都: 状态未签到但返回重复，尝试重试...")
-                 time.sleep(2)
-                 self.shangdu_sign_retry()
-             else:
-                 self.log("河南商都: 今日已签到 (状态未知)")
-        else:
-             self.log(f"河南商都: 签到失败 - {code} : {res_sign.get('result', {}).get('msg')}")
 
     def woread_encrypt(self, data):
         try:
@@ -5697,11 +5324,11 @@ class UserService:
         else:
             self.log("==== 签到区 ====")
             self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_ltzf", True):
+        if globalConfig.get("enable_ltzf", False):
             self.ltzf_task()
         else:
             self.log("==== 联通祝福 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
+            self.log("⏭️ 已关闭（服务端 wocare.unisk.cn 已下线）")
         if globalConfig.get("enable_ttlxj", True):
             self.ttlxj_task()
         else:
