@@ -1,69 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-中国联通 Python 版 v1.0.5
+中国联通 Python 版 v1.0.5 本地修订 2026-12-29
 new Env('中国联通');
-包含以下功能:
-1. 首页签到 (话费红包/积分) + 话费券抢兑
-2. ~~联通祝福~~ (wocare.unisk.cn 已下线，默认关闭)
-3. 天天领现金 (每日打卡/立减金)
-4. 权益超市 (任务/抽奖/浇水/领奖/全局库存缓存)
-5. 安全管家 (日常任务/积分领取)
-6. 联通云盘 (签到/AI互动/文件上传/抽奖活动/重复清理)
-7. 联通阅读 (自动获取书籍/心跳阅读/抽奖/查红包)
-8. 联通爱听 (积分任务/自动签到/阅读挂机/分享任务)
-9. 沃云手机 (签到/任务/抽奖)
-10. 区域专区 (仅新疆；河南商都 502、云南生活 412 已移除)
 
-更新说明:
+首页签到、天天领现金、权益超市、爱听积分、安全管家、联通云盘、沃云手机和新疆专区。
+联通阅读、联通祝福、原浇花和会员中心任务默认关闭。
+不自动清理云盘或修改号码、通讯录及拦截设置。上传和话费券兑换需明确开启。
 
-### 20260322
-v1.0.5:
-- 权益超市：接入会员中心浏览积分任务，并拆分独立子开关。
-- 区域专区：接入新疆每月抽奖新版 `themeAct` 链路。
-- 会员中心：补充页面预热、状态轮询和领奖兜底，提升成功率。
-- 日志：更新版本号，精简更新说明与启动输出。
-
-### 20260321
-v1.0.3:
-- 云盘：整合实时任务、家乡打卡抽奖、上传/清理与容错优化。
-- 权益超市：恢复浇花签名并对齐 H5 请求头。
-- 联通爱听：补齐 `jftask` 签名头。
-- 区域专区：新增云南生活任务。
-
-### 20260301
-v1.0.2:
-- 🎛️ **全局总开关**：新增 globalConfig 配置字典，可一键 开/关 各功能模块。
-- 🔧 **设备ID控制**：新增 refresh_device_id 选项，可选强制刷新或使用缓存设备ID。
-- 📊 **启动日志优化**：启动时动态打印各模块开关状态及权益超市子开关详情。
-- ⏱️ **智能冷却**：阅读/爱听均关闭时自动跳过120秒冷却等待。
-- 🗑️ **移除失效活动**：删除已下架的云盘春节拼图活动代码（约565行）。
-- 🔧 **修复模拟阅读**：补齐 addReadTime 缺失的用户参数，增强嵌套响应解析。
-- 🔧 **修复安全管家**：getTicketByNative_sec 加入代理故障转移，避免代理失效时跳过全部任务。
-- ⏱️ **阅读冷却等待**：阅读专区与爱听任务间增加120秒间隔，适配联通2分钟阅读冷却限制。
-
-配置说明:
-1. 账号变量 (chinaUnicomCookie):
-   赋值方式有三种:
-   a. 填账号密码 (自动获取Token - 推荐):
-      export chinaUnicomCookie="18600000000#123456"
-   b. 填Token#AppId (免密模式 - 推荐):
-      export chinaUnicomCookie="a3e4c1ff2xxxxxxxxx#912d30xxxxxx"
-   c. 仅填Token (旧模式):
-      export chinaUnicomCookie="a3e4c1ff2xxxxxxxxx"
-   (多账号用 & 或 换行 隔开)
-
-2. 代理设置 (可选):
-   export UNICOM_PROXY_API="你的代理提取链接" (支持 JSON/TXT 格式，自动识别)
-   export UNICOM_PROXY_TYPE="socks5" (可选 http 或 socks5，默认 socks5)
-
-3. 特殊功能设置:
-   export UNICOM_GRAB_AMOUNT="5"          : (可选) 抢兑面额 (默认5，自动匹配含"5元"或"5话费"的奖品)
-   export UNICOM_GRAB_URL="https://..."   : (可选) 自定义抢兑接口地址
-   export UNICOM_TEST_MODE="query"        : (可选) 仅查询模式，跳过任务执行只查询资产
-
-定时规则建议 (Cron):
-0 58 9,17 * * * (抢兑专用: 需 sign_config.run_grab_coupon=True，建议提前2分钟启动，脚本自动精准等待)
-0 7,20 * * * (推荐：每天早晚7点/20点各跑一次，覆盖绝大部分签到任务)
+配置
+- chinaUnicomCookie 可原样粘贴工具生成的 token_online#AppId#手机号。
+  AppId 为空时保留两个 #。兼容旧格式。多个账号用 & 或换行隔开。
+- UNICOM_TEST_MODE=query 只查询资产和记录，仍会登录、写本地缓存并按配置通知。
+- UNICOM_GRAB_ENABLE=true 开启话费券兑换，消耗话费红包。UNICOM_GRAB_FACE 默认 10。
+- UNICOM_CLOUD_UPLOAD_ENABLE 和 UNICOM_CLOUD_UPLOAD_FILE 均已配置时才允许上传。
+- 详见同目录 README.md。日常可在北京时间 07:00 执行，兑换时段需另行配置。
 """
 import os
 import sys
@@ -74,11 +24,9 @@ import re
 import hashlib
 import hmac
 import base64
-import logging
 import requests
 import uuid
 import string
-import tempfile
 from datetime import datetime
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -89,7 +37,7 @@ from requests.adapters import HTTPAdapter
 from requests.packages.urllib3.util.retry import Retry
 from Crypto.Cipher import AES, PKCS1_v1_5
 from Crypto.PublicKey import RSA
-from Crypto.Util.Padding import pad, unpad
+from Crypto.Util.Padding import pad
 # ========================================
 # 全局配置 (globalConfig)
 # true=开启, false=关闭
@@ -103,22 +51,21 @@ globalConfig = {
     "enable_security": True,      # 安全管家
     "enable_ltyp": True,          # 联通云盘
     "enable_market": True,        # 权益超市 (🔺总开关, 必须开启内部功能才能运行)
-    "enable_aiting": True,        # 联通爱听
-    "enable_wostore": True,       # 沃云手机
+    "enable_aiting": True,        # 爱听积分中心签到、领取待领积分
+    "enable_wostore": True,       # 沃云手机积分签到
     "enable_regional": True,      # 区域专区
 
     # --- ✅ 签到区内部细分开关 ---
     "sign_config": {
-        "run_grab_coupon": True,  # 默认开启；可用环境变量 UNICOM_GRAB_ENABLE=false 关掉
+        "run_grab_coupon": False,  # 兑换会消耗话费红包，需明确开启
     },
 
     # --- 🛒 权益超市内部细分开关 (按需修改到这里) ---
     "market_config": {
-        "run_water": True,        # False = 关闭浇水
+        "run_water": False,       # 原浇花活动已结束
         "run_task": True,         # False = 关闭做任务(浏览/分享)
-        "run_member_center": True, # False = 关闭浏览会员中心得积分
+        "run_member_center": False,  # 原会员中心目标任务已移除
         "run_draw": True,         # True  = 开启抽奖
-        "run_claim": True,       # True  = 开启自动领奖(建议开启, 不领白不领)
     },
 
     # --- 2. 设备ID配置 ---
@@ -153,15 +100,6 @@ WOCARE_CONSTANTS = {
 	"anotherEncryptionKey": "f4cd4ffeb5554586acf65ba7110534f5",
 	"minRetries": "1"
 }
-AITING_BASE_URL = "https://pcc.woread.com.cn"
-AITING_SIGN_KEY_APPKEY = "7ZxQ9rT3wE5sB2dF"
-AITING_SIGN_KEY_API = "woread!@#qwe1234"
-AITING_SIGN_KEY_REQUERTID = "46iCw24ewAZbNkK6"
-AITING_CLIENT_KEY = "1"
-AITING_AES_KEY = "j2K81755sxV12wFx"
-AITING_AES_IV = "16-Bytes--String"
-WOREAD_KEY = "woreadst^&*12345"
-ADDREADTIME_AES_KEY = "UNS#READDAY39COM"
 # ---- 抢兑开关与面额（全部走环境变量，不用改代码）----
 # UNICOM_GRAB_ENABLE : 是否抢兑。留空则沿用 globalConfig.sign_config.run_grab_coupon
 # UNICOM_GRAB_FACE   : 券面额，单位元，如 10 / 18 / 5。留空则沿用 UNICOM_GRAB_AMOUNT
@@ -171,6 +109,11 @@ def _env_bool(name, default):
     if not v:
         return default
     return v in ("1", "true", "yes", "y", "on", "是", "开启")
+
+
+def cloud_upload_enabled():
+    return (_env_bool("UNICOM_CLOUD_UPLOAD_ENABLE", False)
+            and bool(os.environ.get("UNICOM_CLOUD_UPLOAD_FILE", "").strip()))
 
 
 def _env_face():
@@ -184,7 +127,7 @@ def _env_face():
 
 GRAB_FACE = _env_face()
 GRAB_AMOUNT = GRAB_FACE  # 兼容旧日志里的变量名
-GRAB_ENABLED = _env_bool("UNICOM_GRAB_ENABLE", globalConfig.get("sign_config", {}).get("run_grab_coupon", True))
+GRAB_ENABLED = _env_bool("UNICOM_GRAB_ENABLE", globalConfig.get("sign_config", {}).get("run_grab_coupon", False))
 # 签到区兑换页的商品名是「N元话费充值抵扣券」，N ∈ {1,3,5,10,18}，不写门槛。
 # 默认按 GRAB_FACE 生成正则；想完全自定义就设 UNICOM_GRAB_KEYWORD。
 GRAB_PATTERN = re.compile(
@@ -221,7 +164,7 @@ def mask_str(s):
         if len(s) == 11 and s.isdigit():
             return s[:3] + "****" + s[7:]
         elif s.startswith("enc_"):
-            return s
+            return "已隐藏号码"
         elif len(s) > 11:
             return s[:6] + "******" + s[-6:]
         return s
@@ -258,12 +201,12 @@ class FailoverSession:
         data = kwargs.get("data")
         return hasattr(data, "read")
 
-    def request(self, method, url, **kwargs):
+    def request(self, method, url, *, allow_failover=True, **kwargs):
         try:
             return self._session.request(method, url, **kwargs)
         except Exception as e:
-            if self._should_failover(str(e)):
-                self._owner.log(f"⚠️ [自动故障转移] {url} 请求异常: {e}")
+            if allow_failover and self._should_failover(str(e)):
+                self._owner.log(f"⚠️ [自动故障转移] {urlparse(url).hostname} 请求异常（{type(e).__name__}）")
                 self._owner.failover_proxy()
                 if self._has_streaming_payload(kwargs):
                     raise
@@ -282,7 +225,6 @@ class UserService:
         self.valid = False
         self.notify_logs = []
         raw_session = requests.Session()
-        import socket
 
         class SourceAddressAdapter(HTTPAdapter):
 
@@ -300,9 +242,6 @@ class UserService:
             "User-Agent": COMMON_CONSTANTS["UA"],
             "Connection": "keep-alive"
         })
-        raw_session.verify = False
-        import urllib3
-        urllib3.disable_warnings()
         self.session = FailoverSession(raw_session, self)
         self.account_mobile = ""
         self.mobile = ""
@@ -442,40 +381,48 @@ class UserService:
         self.update_session_cookies()
 
     def update_session_cookies(self):
-        if self.cookie_string:
-            cookies = {}
-            for item in self.cookie_string.split(';'):
-                if '=' in item:
-                    k, v = item.split('=', 1)
-                    cookies[k.strip()] = v.strip()
-            self.session.cookies.update(cookies)
-        extra_cookies = {}
+        # 让 requests 按域名和 HTTPS 匹配，避免访问外部活动页时携带主账号凭据。
+        cookies = {}
+        for part in self.cookie_string.split(";"):
+            name, sep, value = part.strip().partition("=")
+            if sep and name:
+                cookies[name] = value
         if self.token_online:
-            extra_cookies['token_online'] = self.token_online
+            cookies["token_online"] = self.token_online
         if self.appId:
-            extra_cookies['appId'] = self.appId
-        if extra_cookies:
-            self.session.cookies.update(extra_cookies)
+            cookies["appId"] = self.appId
+        for name, value in cookies.items():
+            self.session.cookies.set(name, value, domain=".10010.com", path="/", secure=True)
 
     def log(self, msg, notify=False):
+        # 错误响应和请求异常可能回显敏感参数。控制台与通知共用脱敏后的文本。
+        msg = str(msg)
+        for value in (self.token_online, self.ecs_token, self.appId, self.account_password):
+            if isinstance(value, str) and len(value) >= 6:
+                msg = msg.replace(value, "***")
+        msg = re.sub(r"https?://[^\s'\"<>]+", "[链接已隐藏]", msg, flags=re.I)
+        msg = re.sub(
+            r"""(?i)\b(token_online|ecs_token|token|access_?token|user_?token|ticket|secretKey|appId|password)\b['"]?\s*[:=]\s*['"]?[^'"\s,;}&]+""",
+            r"\1=***", msg)
+        msg = re.sub(r"(?<!\d)(1\d{2})\d{4}(\d{4})(?!\d)", r"\1****\2", msg)
         prefix = f"账号[{self.index}]"
         full_msg = f"{prefix}{msg}"
         log_line = f"[{datetime.now().strftime('%H:%M:%S')}] {full_msg}"
         print(log_line)
         if notify:
-            self.notify_logs.append(str(msg))
+            self.notify_logs.append(msg)
 
     def request_direct(self, method, url, **kwargs):
         session = requests.Session()
         session.trust_env = False
-        session.verify = False
+        kwargs.setdefault("allow_redirects", False)
         try:
             return session.request(method, url, **kwargs)
         finally:
             session.close()
 
     def rsa_encrypt(self, val):
-        self.log(f"正在进行 RSA 加密...")
+        self.log("正在进行 RSA 加密...")
         try:
              random_str = ''.join(str(random.randint(0, 9)) for _ in range(6))
              text = str(val) + random_str
@@ -502,7 +449,7 @@ class UserService:
         self.log(f"正在使用账号 {mask_str(self.account_mobile)} 进行登录...")
         if not self.appId:
             self.appId = self.generate_appid()
-            self.log(f"生成临时 AppId: {self.appId[:15]}...")
+            self.log("已生成临时 AppId")
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         try:
             payload = {
@@ -533,25 +480,13 @@ class UserService:
 
     def request(self, method, url, **kwargs):
         try:
-            current_cookies = self.session.cookies.get_dict()
-            if self.cookie_string:
-                for item in self.cookie_string.split(';'):
-                    if '=' in item:
-                        k, v = item.split('=', 1)
-                        current_cookies[k.strip()] = v.strip()
-            cookie_header = "; ".join([f"{k}={v}" for k, v in current_cookies.items()])
-            if cookie_header:
-                if 'headers' not in kwargs:
-                    kwargs['headers'] = {}
-                kwargs['headers']['Cookie'] = cookie_header
-            timeout = kwargs.get('timeout', 10)
-            if 'timeout' in kwargs: del kwargs['timeout']
-            response = self.session.request(method, url, timeout=timeout, **kwargs)
+            kwargs.setdefault("timeout", 10)
+            response = self.session.request(method, url, **kwargs)
             if response.status_code >= 400:
-                self.log(f"请求 {url} 返回状态码 {response.status_code}")
+                self.log(f"请求 {urlparse(url).hostname} 返回状态码 {response.status_code}")
             return response
         except Exception as e:
-            self.log(f"请求 {url} 异常: {str(e)}")
+            self.log(f"请求异常（{type(e).__name__}）")
             return None
 
     def load_token_from_cache(self):
@@ -571,7 +506,7 @@ class UserService:
                     self.update_session_cookies()
                     self.log(f"♻️ [缓存复用] 成功加载本地 Token ({user_cache.get('time')})")
                     return True
-        except Exception as e:
+        except Exception:
             pass
         return False
 
@@ -637,7 +572,7 @@ class UserService:
                 self.log(f"💰 [资产-话费] 当前余额: {current_balance}元, 实时话费: {real_time_fee}元", notify=True)
                 pkg_list = result.get('realTimeFeeSpecialFlagThree', [])
                 if pkg_list and isinstance(pkg_list, list):
-                    self.log(f"    📋 [套餐详情]:", notify=True)
+                    self.log("    📋 [套餐详情]:", notify=True)
                     for item in pkg_list:
                         sub_items = item.get('subItems', [])
                         if sub_items:
@@ -705,7 +640,7 @@ class UserService:
                 "orderId": orderId
             }
             self.request("post", url, data=data)
-        except Exception as e:
+        except Exception:
             pass
         return orderId
 
@@ -722,7 +657,10 @@ class UserService:
             result = res.json()
             code = result.get('code')
             if code == "0000":
-                todayIsSignIn = result.get('data', {}).get('todayIsSignIn', 'n')
+                todayIsSignIn = (result.get('data') or {}).get('todayIsSignIn')
+                if todayIsSignIn not in ("y", "n"):
+                    self.log("签到区: 签到状态未确认，跳过自动打卡")
+                    return
                 self.log(f"签到区今天{'已' if todayIsSignIn == 'y' else '未'}签到", notify=True)
                 if todayIsSignIn == 'y':
                     pass
@@ -763,11 +701,13 @@ class UserService:
             result = res.json()
             status = result.get('status')
             if status == "0000" and result.get('data'):
-                tel_val = result['data'].get('telephone', 0)
+                tel_val = result['data'].get('telephone')
                 try:
                     current_amount = float(tel_val)
-                except:
-                    current_amount = 0.0
+                except (TypeError, ValueError):
+                    if not silent:
+                        self.log("签到区: 话费红包金额未确认")
+                    return None
                 if silent:
                     return current_amount
                 if is_initial:
@@ -900,22 +840,21 @@ class UserService:
                              f"{[str(tab.get('time')) + '→' + str(len(tab.get('timeLimitQuanListData') or []) ) + '件' for tab in tab_items]}")
                     for tab in tab_items:
                         products = tab.get('timeLimitQuanListData', [])
-                        round_time_str = tab.get('time', '')
+                        round_time_str = str(tab.get('time') or '').strip()
                         round_date = None
-                        try:
-                            if round_time_str and ":" in round_time_str:
-                                now = datetime.now()
-                                date_str = now.strftime('%Y/%m/%d')
-                                full_time_str = f"{date_str} {round_time_str}"
-                                if len(round_time_str) <= 8:
-                                    round_date = datetime.strptime(full_time_str, "%Y/%m/%d %H:%M")
-                                else:
-                                    round_date = datetime.strptime(round_time_str, "%Y-%m-%d %H:%M:%S")
-                        except:
-                            pass
+                        stamp = round_time_str if " " in round_time_str else f"{datetime.now():%Y-%m-%d} {round_time_str}"
+                        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+                            try:
+                                round_date = datetime.strptime(stamp, fmt)
+                                break
+                            except ValueError:
+                                continue
+                        if not round_date:
+                            self.log("抢兑: 场次时间无法识别，跳过")
+                            continue
                         for item in products:
                             p_name = item.get('product_name', '')
-                            if GRAB_PATTERN.search(p_name):
+                            if item.get("product_id") and GRAB_PATTERN.search(p_name):
                                  self.log(f"      ✅ 发现目标: {p_name} (ID: {item.get('product_id')})")
                                  candidates.append({
                                      "id": item.get('product_id'),
@@ -946,20 +885,16 @@ class UserService:
         min_diff = float('inf')
         for cand in candidates:
             start_time = cand['startTime']
-            if not start_time: continue
             diff = (start_time - now).total_seconds()
-            score = 0
-            if diff > 0:
-                score = diff
-            elif diff > -600:
-                score = abs(diff) + 10000
-            else:
-                score = abs(diff) + 90000
+            if diff <= -600:
+                continue
+            score = abs(diff)
             if score < min_diff:
                 min_diff = score
                 best_candidate = cand
         if not best_candidate:
-            best_candidate = candidates[0]
+            self.log("抢兑: 场次已过，跳过")
+            return
         self.log(f"🎯 最终锁定场次: [{best_candidate['timeStr']}] {best_candidate['name']}")
         if best_candidate['startTime']:
             start_time = best_candidate['startTime']
@@ -983,70 +918,72 @@ class UserService:
         self.sign_grab_execute(best_candidate)
 
     def sign_grab_execute(self, candidate):
-        """提交兑换。实测 2026-12-01：连续 0.2 秒狂点会触发 10048/10013，改为带间隔重试。"""
+        """只重试明确未受理的临时错误。工单一旦生成，不再提交新兑换。"""
+        if not GRAB_ENABLED or not candidate.get("id"):
+            return
         check_url = "https://act.10010.com/SigninApp/convert/prizeConvertResult"
         headers = {
             "Origin": "https://img.client.10010.com",
             "Referer": "https://img.client.10010.com/",
             "X-Requested-With": "com.sinovatech.unicom.ui"
         }
-        data = {"product_id": candidate['id'], "typeCode": candidate['typeCode']}
-        debug = os.environ.get("UNICOM_GRAB_DEBUG", "").strip().lower() in ("1", "true", "yes")
-        for i in range(1, GRAB_RETRY_TIMES + 1):
-            self.log(f"🔥 [第{i}/{GRAB_RETRY_TIMES}次冲击] 发起兑换请求...")
-            wait_after = GRAB_RETRY_INTERVAL
-            stop_round = False
+        data = {"product_id": candidate["id"], "typeCode": candidate["typeCode"]}
+        debug = _env_bool("UNICOM_GRAB_DEBUG", False)
+
+        def post_once(url, payload):
+            response = self.request("post", url, data=payload, headers=headers,
+                                    allow_failover=False, allow_redirects=False, verify=True)
+            if response is None or response.status_code != 200:
+                return {}
             try:
-                res = self.request("post", GRAB_URL, data=data, headers=headers)
-                if not res:
-                    self.log("📝 提交无响应，稍后重试")
-                else:
-                    result = res.json()
-                    if debug:
-                        self.log(f"🔍 [调试] 提交返回: {json.dumps(result, ensure_ascii=False)[:400]}")
-                    status = result.get('status')
-                    uuid_val = result.get('data', {}).get('uuid')
-                    if status == "0000" and uuid_val:
-                        self.log(f"📝 [提交成功] 获取到工单号: {uuid_val}，正在查询最终结果...")
-                        check_res = self.request("post", check_url, data={"uuid": uuid_val}, headers=headers)
-                        if not check_res:
-                            self.log("📝 结果查询无响应，稍后重试")
-                        else:
-                            final_res = check_res.json()
-                            if debug:
-                                self.log(f"🔍 [调试] 结果返回: {json.dumps(final_res, ensure_ascii=False)[:400]}")
-                            final_status = final_res.get('status')
-                            if final_status == "0000":
-                                self.log("🎉🎉🎉 [抢兑成功] 恭喜！已成功抢到目标奖品！ 🎉🎉🎉", notify=True)
-                                return
-                            err_code = str(final_res.get('data', {}).get('errorCode', '') or '')
-                            msg = final_res.get('msg', '') or final_res.get('message', '未知原因')
-                            detail_msg = final_res.get('data', {}).get('rightBtn', {}).get('name', '')
-                            log_msg = f"💔 [抢兑失败] 状态: {final_status}"
-                            if err_code:
-                                log_msg += f" | 错误码: {err_code}"
-                            if detail_msg:
-                                log_msg += f" | 详情: {detail_msg}"
-                            log_msg += f" | 提示: {msg}"
-                            self.log(log_msg, notify=(i == 1))
-                            if err_code == "10013":
-                                stop_round = True
-                            elif err_code == "10048":
-                                wait_after = GRAB_BUSY_BACKOFF
-                            elif "火爆" in str(msg) or "稍后" in str(msg):
-                                wait_after = GRAB_BUSY_BACKOFF
-                    else:
-                        msg = result.get('msg') or result.get('message') or json.dumps(result, ensure_ascii=False)
-                        self.log(f"📝 提交结果: {msg}")
-                        if "火爆" in str(msg) or "稍后" in str(msg) or str(status) == "0029":
-                            wait_after = GRAB_BUSY_BACKOFF
-            except Exception as e:
-                self.log(f"❌ 抢兑异常: {str(e)}")
-            if stop_round:
-                self.log("🛑 [停止] 服务端返回兑换规则达到上限，本轮不再重试")
+                result = response.json()
+            except ValueError:
+                return {}
+            return result if isinstance(result, dict) else {}
+
+        def codes(result):
+            details = result.get("data")
+            status = str(result.get("status") or "")
+            error = details.get("errorCode") if isinstance(details, dict) else None
+            error = str(error or result.get("errorCode") or "")
+            if debug:
+                self.log(f"抢兑状态 {status or '未知'}，业务码 {error or '无'}")
+            return status, error if error not in ("0", "0000") else ""
+
+        for attempt in range(1, GRAB_RETRY_TIMES + 1):
+            self.log(f"抢兑: 第 {attempt} 次提交")
+            submit = post_once(GRAB_URL, data)
+            status, error = codes(submit)
+            info = submit.get("data")
+            order = info.get("uuid") if isinstance(info, dict) else None
+            if status == "0000" and not error and isinstance(order, str) and order.strip():
+                break
+            reason = error or status
+            if not reason or reason == "0000":
+                self.log("兑换提交结果未确认，本轮停止，请核对账户明细", notify=True)
                 return
-            if i < GRAB_RETRY_TIMES:
-                time.sleep(wait_after)
+            if not order and reason in ("0053", "0029", "10048") and attempt < GRAB_RETRY_TIMES:
+                self.log(f"抢兑: 暂未受理（{reason}），等待后重试")
+                time.sleep(GRAB_RETRY_INTERVAL if reason == "0053" else GRAB_BUSY_BACKOFF)
+                continue
+            self.log(f"[抢兑失败] 提交返回 {reason}，本轮停止", notify=True)
+            return
+
+        self.log("抢兑: 已取得工单，正在确认兑换结果")
+        result = post_once(check_url, {"uuid": order})
+        status, error = codes(result)
+        details = result.get("data") if isinstance(result.get("data"), dict) else {}
+        message = " ".join(str(obj.get(field) or "") for obj in (result, details)
+                           for field in ("msg", "message", "errorMsg"))
+        confirmed = (str(details.get("errorCode")) in ("0", "0000")
+                     or details.get("success") is True or "兑换成功" in message)
+        if error or (status and status != "0000"):
+            self.log(f"[抢兑失败] 兑换返回 {error or status}，不再提交", notify=True)
+        elif (status == "0000" and confirmed and details.get("success") is not False
+              and not any(word in message for word in ("处理中", "等待", "失败", "未成功"))):
+            self.log("[抢兑成功] 联通已确认本次兑换", notify=True)
+        else:
+            self.log("兑换结果未确认，不再提交，请核对账户明细", notify=True)
 
     def get_wocare_body(self, apiCode, requestData={}):
         timestamp = datetime.now().strftime('%Y%m%d%H%M%S') + str(int(datetime.now().microsecond / 1000)).zfill(3)
@@ -1087,7 +1024,7 @@ class UserService:
                         decoded_str = decoded_bytes.decode('utf-8')
                     except UnicodeDecodeError:
                         decoded_str = decoded_bytes.decode('utf-8', errors='replace')
-                    except Exception as e:
+                    except Exception:
                         decoded_str = "{}"
                     try:
                         decoded = json.loads(decoded_str, strict=False)
@@ -1422,7 +1359,7 @@ class UserService:
             except Exception as e:
                 self.log(f"权益超市: 获取userToken异常: {e}")
             if attempt < 3:
-                self.log(f"权益超市: 等待5秒后重试...")
+                self.log("权益超市: 等待5秒后重试...")
                 time.sleep(5)
         return None
 
@@ -1531,10 +1468,10 @@ class UserService:
                     if match and not_excluded and has_stock and has_chance:
                         live_prizes.append(p)
                         total_limit = int(p.get('quantity') or 0)
-                        self.log(f"权益超市: 【{name}】监测到放水 (日库存:{daily_limit}, 总库存:{total_limit}, 普通概率:{(norm_prob * 100):.4f}%, VIP概率:{(vip_prob * 100):.4f}%)")
+                        self.log(f"权益超市: 【{name}】奖池配置 (每日限额:{daily_limit}, 总量:{total_limit}, 普通概率:{(norm_prob * 100):.4f}%, VIP概率:{(vip_prob * 100):.4f}%)")
                 if live_prizes:
                     return True
-            self.log("权益超市: 📢 未监测到高价值权益放水")
+            self.log("权益超市: 未发现符合条件的奖品")
             return False
         except Exception as e:
             self.log(f"权益超市: 查询奖品池异常: {e}")
@@ -1581,15 +1518,21 @@ class UserService:
             headers = self.get_market_headers(user_token)
             headers.update(sig_headers)
             headers['Referer'] = 'https://contact.bol.wo.cn/market'
-            res = self.session.post(url, headers=headers, data=json_body).json()
-            if res.get('code') == 200:
-                data = res.get('data', {})
-                prize_name = data.get('prizesName', '')
+            res = self.session.post(url, headers=headers, data=json_body, timeout=15, allow_failover=False).json()
+            if str(res.get('code')) == "200":
+                data = res.get('data') if isinstance(res.get('data'), dict) else {}
+                prize_name = str(data.get('prizesName') or data.get('prizeName') or '').strip()
+                winning = str(data.get("isWinning", "")).lower()
                 message = data.get('message') or res.get('msg') or ""
-                if prize_name and "谢谢参与" not in prize_name:
+                if winning in ("false", "0") or any(
+                        word in prize_name or word in message for word in ("谢谢参与", "未中奖")):
+                    self.log("权益超市: 未中奖", notify=True)
+                elif prize_name:
                     self.log(f"权益超市: 🎉 抽奖成功: {prize_name}", notify=True)
-                    return True
-                self.log(f"权益超市: 💨 未中奖: {message}", notify=True)
+                elif winning in ("true", "1"):
+                    self.log("权益超市: 已中奖，奖品名称请查看抽奖记录", notify=True)
+                else:
+                    self.log("权益超市: 抽奖结果未确认，请核对抽奖记录", notify=True)
                 return True
             self.log(f"权益超市: 抽奖失败: {res.get('msg')}")
             return False
@@ -1935,17 +1878,17 @@ class UserService:
         user_token = self.market_get_user_token(ticket)
         if not user_token:
             return
-        if is_query_only:
-            self.query_market_watering_status(user_token)
-            self.query_market_raffle_records(user_token)
-            self.query_phone_recharge_records(user_token)
-            return
         mc = globalConfig.get("market_config", {})
-        if mc.get("run_water", True):
+        if is_query_only:
+            if mc.get("run_water", False):
+                self.query_market_watering_status(user_token)
+            self.query_market_raffle_records(user_token)
+            return
+        if mc.get("run_water", False):
             self.market_watering_task(user_token)
             time.sleep(2)
         else:
-            self.log("权益超市-浇水: ⏭️ 已被总开关关闭，跳过")
+            self.log("权益超市: 已关闭原浇花活动，跳过")
         if mc.get("run_task", True):
             if hasattr(self, 'ecs_token'):
                 share_list = self.market_get_all_tasks(self.ecs_token, user_token)
@@ -1955,23 +1898,17 @@ class UserService:
                  self.log("权益超市: 缺 ecs_token, 跳过通用任务列表")
         else:
             self.log("权益超市-做任务: ⏭️ 已被总开关关闭，跳过")
-        if mc.get("run_member_center", True):
+        if mc.get("run_member_center", False):
             time.sleep(2)
             self.market_member_center_task(user_token)
         else:
-            self.log("权益超市-会员中心: ⏭️ 已被子开关关闭，跳过")
+            self.log("权益超市: 已关闭原会员中心任务，跳过")
         if mc.get("run_draw", True):
             if self.market_get_raffle(user_token):
                 self.market_get_raffle_count(user_token)
         else:
             self.log("权益超市-抽奖: ⏭️ 已被总开关关闭，跳过")
-        if mc.get("run_claim", False):
-            self.log("权益超市-领奖: 自动领奖已开启")
-            self.query_phone_recharge_records(user_token)
-        else:
-            self.log("权益超市-领奖: ⏭️ 未开启自动领奖")
         self.query_market_raffle_records(user_token)
-        self.query_phone_recharge_records(user_token)
 
     def init_cloud_urls(self):
         if not hasattr(self, 'cloudDiskUrls'):
@@ -1986,18 +1923,12 @@ class UserService:
                 'doPopUp': "https://m.jf.10010.com/jf-external-application/jftask/popUp",
                 'toFinish': "https://m.jf.10010.com/jf-external-application/jftask/toFinish",
                 'lottery': "https://panservice.mail.wo.cn/activity/lottery",
-                'openActivity': "https://panservice.mail.wo.cn/activity/openActivity",
                 'checkActivityStatus': "https://panservice.mail.wo.cn/activity/checkActivityStatus",
                 'userInfo': "https://m.jf.10010.com/jf-external-application/jftask/userInfo",
                 'ai_query': "https://panservice.mail.wo.cn/wohome/ai/assistant/query",
                 'lottery_times': "https://panservice.mail.wo.cn/activity/lottery/lottery-times",
                 'activityUpload2C': "https://du.smartont.net:8443/openapi/client/upload2C",
-                'queryPhoneLocation': "https://panservice.mail.wo.cn/api-user/user/info/query",
-                'getScanState': "https://s.pan.wo.cn/wohome/intelligentClean/getScanStateAndResult",
-                'getCleanData': "https://s.pan.wo.cn/wohome/intelligentClean/getCleanData",
-                'batchClean': "https://s.pan.wo.cn/wohome/intelligentClean/batchClean",
                 'secretKey': "https://m.jf.10010.com/jf-external-application/jftask/getSecretKey",
-                'taskFinish': "https://panservice.mail.wo.cn/activity/member-point/v1/task/finish",
             }
 
     def cloudRequest(self, url_name, payload, is_changer=False, method='post', custom_headers=None):
@@ -2015,7 +1946,7 @@ class UserService:
              headers.update(custom_headers)
         if url_name in ['dosign', 'userInfo', 'doPopUp', 'toFinish', 'taskDetail', 'taskRecords']:
             if not getattr(self.cloudDisk, 'userticket', None):
-                self.log(f"云盘 [{{url_name}}] userticket 未获取")
+                self.log(f"云盘 [{url_name}] userticket 未获取")
                 return {'result': None, 'headers': None}
             headers['ticket'] = self.cloudDisk.userticket
             headers['content-type'] = "application/json;charset=UTF-8"
@@ -2243,7 +2174,7 @@ class UserService:
                  self.log(f"云盘任务: 运行后 - 今日已赚: {today_earn}, 可用: {avail}, 本次获得: {earned}", notify=True)
 
     def do_ai_interaction_cloud(self, taskCode, taskName):
-        self.log(f"云盘任务: 执行AI通通查询请求...")
+        self.log("云盘任务: 执行AI通通查询请求...")
         payload = {
           "input": "你好",
           "platform": 2,
@@ -2264,23 +2195,14 @@ class UserService:
         return False
 
     def get_cloud_upload_file_path(self):
-        custom_path = os.environ.get("UNICOM_CLOUD_UPLOAD_FILE", "").strip()
-        if custom_path:
-            full_path = os.path.abspath(custom_path)
-            if os.path.isfile(full_path):
-                return full_path
-            self.log(f"云盘任务: 上传文件不存在: {full_path}")
+        # 旧的文件路径配置本身不能授权读取本地文件。
+        if not cloud_upload_enabled():
             return None
-        seed_path = os.path.join(tempfile.gettempdir(), "unicom_cloud_upload_seed.jpg")
-        target_size = max(UNICOM_CLOUD_UPLOAD_PROGRESS_BYTES, 1024)
-        if not os.path.exists(seed_path) or os.path.getsize(seed_path) != target_size:
-            seed_bytes = base64.b64decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQEBAQEBAPEA8PEA8QDw8PDw8QDw8QFREWFhURFRUYHSggGBolGxUVITEhJSkrLi4uFx8zODMsNygtLisBCgoKDg0OGxAQGy0lICYtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAAEAAgMBIgACEQEDEQH/xAAXAAADAQAAAAAAAAAAAAAAAAAAAQID/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEAMQAAAB6A//xAAXEAEAAwAAAAAAAAAAAAAAAAABAAIR/9oACAEBAAEFAkqf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAwEBPwEf/8QAFBEBAAAAAAAAAAAAAAAAAAAAEP/aAAgBAgEBPwEf/8QAFBABAAAAAAAAAAAAAAAAAAAAEP/aAAgBAQAGPwJf/8QAFBABAAAAAAAAAAAAAAAAAAAAEP/aAAgBAQABPyFf/9k=")
-            with open(seed_path, "wb") as f:
-                f.write(seed_bytes)
-                if target_size > len(seed_bytes):
-                    f.seek(target_size - 1)
-                    f.write(b"\0")
-        return seed_path
+        path = os.path.abspath(os.environ["UNICOM_CLOUD_UPLOAD_FILE"].strip())
+        if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+            self.log("云盘任务: 指定的上传文件不存在或为空，跳过")
+            return None
+        return path
 
     def get_cloud_upload_progress_bytes(self, file_size=0):
         progress_bytes = max(int(UNICOM_CLOUD_UPLOAD_PROGRESS_BYTES or 0), 1)
@@ -2321,21 +2243,23 @@ class UserService:
 
     def query_cloud_task_list_cloud(self):
         if not self.get_userticket_cloud(False):
-            return []
+            self.log("云盘任务: 未取得积分票据，跳过查询")
+            return None
         data = self.cloudRequest('taskDetail', {}, False, 'post')
-        if not isinstance(data, dict):
-            self.log("云盘任务: taskDetail 返回结构异常，已跳过本轮任务列表")
-            return []
-        res = data.get('result')
-        if not isinstance(res, dict):
-            body = str(res).replace('\r', ' ').replace('\n', ' ').strip()[:120]
-            self.log(f"云盘任务: taskDetail 返回异常，已跳过本轮任务列表 (status={data.get('status')}, body={body or 'None'})")
-            return []
-        task_detail = res.get('data', {}).get('taskDetail', {})
-        if not isinstance(task_detail, dict):
-            self.log("云盘任务: taskDetail 数据结构异常，已跳过本轮任务列表")
-            return []
-        return task_detail.get('taskList', []) or []
+        res = data.get("result") if isinstance(data, dict) else None
+        if not isinstance(res, dict) or data.get("status", 200) != 200:
+            self.log("云盘任务: 任务列表响应异常，跳过")
+            return None
+        if str(res.get("code")) != "0000":
+            self.log(f"云盘任务: 查询任务列表失败（{res.get('code', '未知')}），跳过")
+            return None
+        body = res.get("data")
+        detail = body.get("taskDetail") if isinstance(body, dict) else None
+        tasks = detail.get("taskList") if isinstance(detail, dict) else None
+        if not isinstance(tasks, list) or not all(isinstance(t, dict) for t in tasks):
+            self.log("云盘任务: 服务未返回有效的任务列表，跳过")
+            return None
+        return tasks
 
     def query_task_records_cloud(self, cursor=""):
         if not self.get_userticket_cloud(False):
@@ -2372,27 +2296,10 @@ class UserService:
     def get_cloud_task_by_code_cloud(self, task_code):
         if not task_code:
             return None
-        for task in self.query_cloud_task_list_cloud():
+        for task in self.query_cloud_task_list_cloud() or []:
             if task.get('taskCode') == task_code:
                 return task
         return None
-
-    def finalize_generic_task_cloud(self, task_code, task_name):
-        current_task = self.get_cloud_task_by_code_cloud(task_code)
-        if not isinstance(current_task, dict):
-            return
-        finish_text = current_task.get('finishText')
-        finished = int(current_task.get('finishCount', 0) or 0)
-        required = int(current_task.get('needCount', 0) or 0)
-        if finish_text == "待领取":
-            self.doPopUp_cloud(task_code, task_name, False)
-            return
-        if finish_text in ["已完成", "已领取"] or (required > 0 and finished >= required):
-            record = self.match_new_cloud_task_record(task_name)
-            if record:
-                self.log(f"云盘任务: ✅ [{task_name}] 完成, 获得积分: {record.get('earnScoreDesc')}")
-            else:
-                self.log(f"云盘任务: ✅ [{task_name}] 已完成")
 
     def get_cloud_upload_name_cloud(self):
         return os.environ.get("UNICOM_CLOUD_UPLOAD_FILENAME", "8648").strip() or "8648"
@@ -2415,60 +2322,58 @@ class UserService:
             'Sec-Fetch-Mode': "cors",
             'Sec-Fetch-Dest': "empty",
         }
-        for attempt in range(1, 3):
-            request_time = str(int(time.time() * 1000))
-            file_info = self.encrypt_data_cloud(json.dumps({
-                "spaceType": "0",
-                "directoryId": "0",
-                "batchNo": datetime.now().strftime("%Y%m%d"),
-                "fileName": file_name,
-                "fileSize": progress_file_size,
-                "fileType": "1",
-            }, ensure_ascii=False, separators=(',', ':')), token)
-            try:
-                with open(upload_path, 'rb') as file_obj:
-                    files = {
-                        "uniqueId": (None, f"{request_time}_{''.join(random.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=6))}"),
-                        "accessToken": (None, token),
-                        "fileName": (None, file_name),
-                        "psToken": (None, "undefined"),
-                        "fileSize": (None, str(file_size)),
-                        "totalPart": (None, "1"),
-                        "partSize": (None, str(file_size)),
-                        "partIndex": (None, "1"),
-                        "channel": (None, "wocloud"),
-                        "directoryId": (None, "0"),
-                        "fileInfo": (None, file_info),
-                        "file": (file_name, file_obj, "image/jpeg"),
-                    }
-                    res = self.request_direct("POST", self.cloudDiskUrls['upload2C'], headers=headers, files=files, timeout=UNICOM_CLOUD_UPLOAD_TIMEOUT)
-                res_json = {}
-                try:
-                    res_json = res.json()
-                except:
-                    pass
-                meta_code = str(res_json.get('meta', {}).get('code', ''))
-                code = str(res_json.get('code', ''))
-                if res.status_code == 200 and (not res_json or meta_code in ('200', '0', '0000') or code in ('200', '0', '0000')):
-                    self.cloudDisk.uploadedFileCount = int(getattr(self.cloudDisk, 'uploadedFileCount', 0) or 0) + 1
-                    self.log(f"{prefix}: [{taskName}] 上传成功")
-                    if taskCode:
-                        time.sleep(1)
-                        self.doPopUp_cloud(taskCode, taskName, False, notify=notify)
-                    return True
-                if attempt < 2 and res.status_code >= 500:
-                    self.log(f"{prefix}: [{taskName}] 上传返回 {res.status_code}，重建请求重试一次")
-                    time.sleep(2)
-                    continue
-                self.log(f"{prefix}: ❌ [{taskName}] 上传失败: HTTP {res.status_code} {res_json if res_json else res.text[:200]}")
+        request_time = str(int(time.time() * 1000))
+        file_info = self.encrypt_data_cloud(json.dumps({
+            "spaceType": "0",
+            "directoryId": "0",
+            "batchNo": datetime.now().strftime("%Y%m%d"),
+            "fileName": file_name,
+            "fileSize": progress_file_size,
+            "fileType": "1",
+        }, ensure_ascii=False, separators=(',', ':')), token)
+        try:
+            with open(upload_path, 'rb') as file_obj:
+                files = {
+                    "uniqueId": (None, f"{request_time}_{''.join(random.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=6))}"),
+                    "accessToken": (None, token),
+                    "fileName": (None, file_name),
+                    "psToken": (None, "undefined"),
+                    "fileSize": (None, str(file_size)),
+                    "totalPart": (None, "1"),
+                    "partSize": (None, str(file_size)),
+                    "partIndex": (None, "1"),
+                    "channel": (None, "wocloud"),
+                    "directoryId": (None, "0"),
+                    "fileInfo": (None, file_info),
+                    "file": (file_name, file_obj, "image/jpeg"),
+                }
+                res = self.request_direct("POST", self.cloudDiskUrls['upload2C'], headers=headers, files=files, timeout=UNICOM_CLOUD_UPLOAD_TIMEOUT)
+            if not self.cloud_upload_confirmed(res):
+                self.log(f"{prefix}: [{taskName}] 上传结果未确认（HTTP {res.status_code}），不重试")
                 return False
-            except Exception as e:
-                if attempt < 2:
-                    self.log(f"{prefix}: [{taskName}] 上传异常，重建请求重试一次: {e}")
-                    time.sleep(2)
-                    continue
-                self.log(f"{prefix}: ❌ [{taskName}] 上传异常: {e}")
-        return False
+        except (OSError, ValueError, requests.RequestException) as exc:
+            self.log(f"{prefix}: [{taskName}] 上传结果未确认（{type(exc).__name__}），不重试")
+            return False
+        self.log(f"{prefix}: [{taskName}] 上传成功")
+        if taskCode:
+            time.sleep(1)
+            self.doPopUp_cloud(taskCode, taskName, False, notify=notify)
+        return True
+
+    @staticmethod
+    def cloud_upload_confirmed(response):
+        if response.status_code != 200:
+            return False
+        try:
+            body = response.json()
+        except ValueError:
+            return False
+        if not isinstance(body, dict):
+            return False
+        meta = body.get("meta")
+        codes = [body.get("code"), meta.get("code") if isinstance(meta, dict) else None]
+        codes = [str(code) for code in codes if code is not None]
+        return bool(codes) and all(code in ("0", "200", "0000") for code in codes)
 
     def doPopUp_cloud(self, taskCode, taskName, is_changer, notify=True):
         if not self.get_userticket_cloud(is_changer): return
@@ -2516,6 +2421,8 @@ class UserService:
 
     def get_taskDetail_cloud(self):
         taskList = self.query_cloud_task_list_cloud()
+        if taskList is None:
+            return
         if taskList:
             names = [t.get('taskName', '?') for t in taskList]
             self.log(f"云盘任务: 任务列表({len(taskList)}): {', '.join(names)}")
@@ -2524,11 +2431,17 @@ class UserService:
             return
         for task in taskList:
             time.sleep(0.5)
-            tName = task.get('taskName', '')
+            tName = task.get('taskName') or ''
             tCode = task.get('taskCode')
+            is_sign = re.fullmatch(r"(?:联通云盘-?)?(?:每日|每天)?签到[0-9]*", tName)
+            is_ai = "与AI通通互动" in tName
+            is_upload = "当月上传容量满1GB" in tName
+            if not tCode or not (is_sign or is_ai or (is_upload and cloud_upload_enabled())):
+                self.log(f"云盘任务: 跳过 [{tName}]")
+                continue
             finishText = task.get('finishText')
-            finished = int(task.get('finishCount', 0))
-            required = int(task.get('needCount', 0))
+            finished = int(task.get('finishCount') or 0)
+            required = int(task.get('needCount') or 0)
             if finishText == "待领取":
                 self.log(f"云盘任务: [{tName}] 待领取")
                 self.doPopUp_cloud(tCode, tName, False)
@@ -2537,15 +2450,13 @@ class UserService:
                 self.log(f"云盘任务: ✅ [{tName}] 已完成")
                 continue
             self.log(f"云盘任务: 开始执行 [{tName}] 进度: {finished}/{required}")
-            if "签到" in tName:
+            if is_sign:
                 self.toFinish_cloud(tCode, tName, False)
                 self.dosign_cloud(tCode, tName)
-            elif "与AI通通互动" in tName:
+            elif is_ai:
                 self.toFinish_cloud(tCode, tName, False)
                 self.do_ai_interaction_cloud(tCode, tName)
-            elif "微信备份" in tName or "通讯录备份" in tName:
-                self.log(f"云盘任务: [{tName}] 暂未适配，当前缺少该任务专用协议，先跳过")
-            elif "当月上传容量满1GB" in tName:
+            elif is_upload:
                 upload_path = self.get_cloud_upload_file_path()
                 if not upload_path:
                     continue
@@ -2563,6 +2474,9 @@ class UserService:
                     self.log(f"云盘任务: 第{upload_i + 1}/{max_upload_times}次上传")
                     if self.doUpload_cloud(tCode, tName, notify=False):
                         upload_ok += 1
+                    else:
+                        self.log("云盘任务: 上传结果未确认，停止本轮上传")
+                        break
                     should_check = upload_ok > 0 and ((upload_i + 1) >= upload_times or upload_ok % 5 == 0)
                     if should_check:
                         current_task = self.get_cloud_task_by_code_cloud(tCode)
@@ -2578,229 +2492,7 @@ class UserService:
                 current_task = self.get_cloud_task_by_code_cloud(tCode)
                 current_finished = int(current_task.get('finishCount', 0) or 0) if current_task else start_finished
                 stage_status = "已完成本阶段" if current_finished >= target_stage else "未完成本阶段"
-                self.log(f"云盘任务: ✅ [{tName}] 上传完成 {upload_ok}/{max_upload_times} 次，{stage_status}", notify=True)
-            else:
-                self.run_generic_cloud_task(tCode, tName)
-
-    def query_all_files_cloud(self, space_type="0", parent_directory_id="0", page_num=0, page_size=500):
-        token = getattr(self.cloudDisk, 'userToken', '')
-        if not token:
-            return {}
-        res = self.request_wohome_dispatcher_cloud("QueryAllFiles", {
-            "clientId": "1001000035",
-            "spaceType": str(space_type),
-            "sortRule": "0",
-            "parentDirectoryId": str(parent_directory_id),
-            "pageNum": str(page_num),
-            "pageSize": int(page_size),
-        }, timeout=15)
-        rsp = res.get('RSP', {})
-        if str(rsp.get('RSP_CODE')) != '0000' or not rsp.get('DATA'):
-            return {}
-        try:
-            key_padded = token.ljust(16)[:16]
-            cipher = AES.new(key_padded.encode(), AES.MODE_CBC, b"wNSOYIB1k1DjY5lA")
-            plain = unpad(cipher.decrypt(base64.b64decode(rsp['DATA'])), AES.block_size, style="pkcs7").decode('utf-8', errors='ignore')
-            return json.loads(plain)
-        except Exception as e:
-            self.log(f"云盘任务: 查询根目录文件失败: {e}")
-            return {}
-
-    def request_wohome_dispatcher_cloud(self, key, param, timeout=15, client_id="1001000035"):
-        token = getattr(self.cloudDisk, 'userToken', '')
-        if not token:
-            return {}
-        timestamp = str(int(time.time() * 1000))
-        req_seq = str(random.randint(10000, 99999))
-        payload = {
-            "header": {
-                "key": key,
-                "resTime": timestamp,
-                "reqSeq": req_seq,
-                "channel": "wohome",
-                "version": "",
-                "sign": hashlib.md5(f"{key}{timestamp}{req_seq}wohome".encode()).hexdigest().upper(),
-            },
-            "body": {
-                "param": self.encrypt_data_cloud(json.dumps(param, ensure_ascii=False, separators=(',', ':')), token),
-                "secret": True,
-            },
-        }
-        headers = {
-            'User-Agent': 'LianTongYunPan/5.1.2 (Android 10)',
-            'Accept': 'application/json, text/plain, */*',
-            'Content-Type': 'application/json',
-            'Access-Token': token,
-            'accesstoken': token,
-            'Client-Id': str(client_id),
-        }
-        try:
-            return self.session.post(self.cloudDiskUrls['ltypDispatcher'], json=payload, headers=headers, timeout=timeout).json()
-        except Exception as e:
-            self.log(f"云盘任务: [{key}] 请求失败: {e}")
-            return {}
-
-    def list_upload_named_files_cloud(self, max_pages=4):
-        upload_name = self.get_cloud_upload_name_cloud().strip()
-        if not upload_name:
-            return []
-        pattern = re.compile(rf"^{re.escape(upload_name)}(?:\(\d+\))?(?:\.[^.]+)?$")
-        matched = []
-        seen = set()
-        page_num = 0
-        while page_num < max_pages:
-            data = self.query_all_files_cloud("0", "0", page_num, 500)
-            page_files = data.get('files') or []
-            if not page_files:
-                break
-            for item in page_files:
-                file_id = item.get('id')
-                file_name = str(item.get('name', '')).strip()
-                if file_id and file_id not in seen and pattern.match(file_name):
-                    seen.add(file_id)
-                    matched.append(item)
-            if len(page_files) < 500:
-                break
-            page_num += 1
-        return matched
-
-    def delete_root_files_cloud(self, items, space_type="0"):
-        targets = []
-        for item in items or []:
-            item_id = str(item.get('id', '')).strip()
-            if not item_id:
-                continue
-            targets.append((item_id, str(item.get('type', '1')) == '0'))
-        deleted = 0
-        for offset in range(0, len(targets), 100):
-            batch = targets[offset:offset + 100]
-            dir_list = [item_id for item_id, is_dir in batch if is_dir]
-            file_list = [item_id for item_id, is_dir in batch if not is_dir]
-            if not dir_list and not file_list:
-                continue
-            res = self.request_wohome_dispatcher_cloud("DeleteFile", {
-                "spaceType": str(space_type),
-                "vipLevel": "0",
-                "dirList": dir_list,
-                "fileList": file_list,
-                "clientId": "1001000035",
-            }, timeout=20)
-            rsp = res.get('RSP', {})
-            batch_idx = offset // 100 + 1
-            if str(rsp.get('RSP_CODE')) == '0000':
-                deleted += len(batch)
-                self.log(f"云盘任务: 第{batch_idx}批根目录删除成功，共{len(batch)}个文件")
-            else:
-                self.log(f"云盘任务: 第{batch_idx}批根目录删除失败: {rsp.get('RSP_DESC') or res}")
-            time.sleep(1)
-        return deleted
-
-    def clean_duplicate_files_cloud(self):
-        token = getattr(self.cloudDisk, 'userToken', '')
-        if not token:
-            return
-        self.log("云盘任务: 开始清理云盘重复文件")
-        cloud_headers = {
-            'User-Agent': "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) LianTongYunPan/5.1.0 (iPhone; iOS 16.6)",
-            'Accept': 'application/json, text/plain, */*',
-            'Content-Type': 'application/json',
-            'Accept-Encoding': 'br;q=1.0, gzip;q=0.9, deflate;q=0.8',
-            'Access-Token': token, 'X-YP-Access-Token': token,
-            'Client-Id': '1001000035', 'X-YP-Client-Id': '1001000035',
-            'App-Version': 'yp-app/5.1.0', 'app-type': 'liantongyunpanapp',
-            'Sys-Version': 'iOS/16.6',
-        }
-        uploaded_count = int(getattr(self.cloudDisk, 'uploadedFileCount', 0) or 0)
-        retry_count = 6 if uploaded_count > 0 else 1
-        task_id = ""
-        file_ids = []
-        for attempt in range(1, retry_count + 1):
-            try:
-                res = self.session.post(
-                    self.cloudDiskUrls['getScanState'], json={
-                        "pathLevelList": [{"levelType": "space", "levelName": "个人云", "busId": "0"}]
-                    }, headers=cloud_headers, timeout=10,
-                ).json()
-            except Exception as e:
-                self.log(f"云盘任务: 获取扫描状态失败: {e}")
-                return
-            if res.get('meta', {}).get('code') != '200':
-                self.log("云盘任务: 获取扫描状态失败")
-                return
-            task_id = ""
-            for item in res.get('result', {}).get('subTaskList', []):
-                if item.get('taskId'):
-                    task_id = item['taskId']
-                    break
-            if task_id:
-                file_ids = []
-                page = max_page = 1
-                while page <= max_page:
-                    try:
-                        page_res = self.session.post(
-                            self.cloudDiskUrls['getCleanData'], json={
-                                "pageNum": page, "taskId": task_id, "type": 3, "pageSize": 50,
-                            }, headers=cloud_headers, timeout=10,
-                        ).json()
-                    except Exception as e:
-                        self.log(f"云盘任务: 获取第{page}页清理数据失败: {e}")
-                        return
-                    if page_res.get('meta', {}).get('code') != '200':
-                        break
-                    max_page = page_res.get('result', {}).get('maxPageNum', 1)
-                    for group in page_res.get('result', {}).get('fileGroupList', []):
-                        for fi, file_item in enumerate(group.get('fileList', [])):
-                            if fi <= 0 or not file_item.get('fileId'):
-                                continue
-                            file_ids.append({"fileId": file_item['fileId'], "spaceType": file_item.get('spaceType', '0')})
-                    page += 1
-            if file_ids:
-                self.log(f"云盘任务: 第{attempt}次重复扫描完成，共{len(file_ids)}个重复文件")
-                break
-            if attempt < retry_count:
-                wait_seconds = min(5 + (attempt - 1) * 2, 12)
-                self.log(f"云盘任务: 第{attempt}次重复扫描未发现可清理文件，{wait_seconds}秒后重试")
-                time.sleep(wait_seconds)
-        if not file_ids:
-            named_files = self.list_upload_named_files_cloud() if uploaded_count > 0 else []
-            if named_files:
-                preview = "、".join(item.get('name', '') for item in named_files[:6]).strip("、")
-                more = "..." if len(named_files) > 6 else ""
-                self.log(f"云盘任务: 智能清理未识别到重复项，但根目录检测到{len(named_files)}个[{self.get_cloud_upload_name_cloud()}]系列文件: {preview}{more}")
-                deleted = self.delete_root_files_cloud(named_files)
-                self.cloudDisk.uploadedFileCount = 0
-                if deleted:
-                    self.log(f"云盘任务: 已通过官方删除接口清理{deleted}个[{self.get_cloud_upload_name_cloud()}]系列文件")
-                else:
-                    self.log(f"云盘任务: [{self.get_cloud_upload_name_cloud()}]系列文件删除失败")
-            else:
-                self.cloudDisk.uploadedFileCount = 0
-                self.log("云盘任务: 无重复文件")
-            return
-        for offset in range(0, len(file_ids), 100):
-            batch = file_ids[offset:offset + 100]
-            batch_idx = offset // 100 + 1
-            try:
-                batch_res = self.session.post(
-                    self.cloudDiskUrls['batchClean'], json={
-                        "fileList": batch, "taskType": 3, "taskId": task_id,
-                    }, headers=cloud_headers, timeout=30,
-                ).json()
-                code = batch_res.get('meta', {}).get('code')
-                self.log(f"云盘任务: 第{batch_idx}批清理: {'成功' if code == '200' else '失败'}")
-            except Exception as e:
-                self.log(f"云盘任务: 第{batch_idx}批清理失败: {e}")
-            time.sleep(2)
-        named_files = self.list_upload_named_files_cloud() if uploaded_count > 0 else []
-        if named_files:
-            preview = "、".join(item.get('name', '') for item in named_files[:6]).strip("、")
-            more = "..." if len(named_files) > 6 else ""
-            self.log(f"云盘任务: 智能清理后根目录仍检测到{len(named_files)}个[{self.get_cloud_upload_name_cloud()}]系列文件: {preview}{more}")
-            deleted = self.delete_root_files_cloud(named_files)
-            if deleted:
-                self.log(f"云盘任务: 已通过官方删除接口补充清理{deleted}个[{self.get_cloud_upload_name_cloud()}]系列文件")
-        self.cloudDisk.uploadedFileCount = 0
-        self.log("云盘任务: 云盘重复文件清理完成")
+                self.log(f"云盘任务: [{tName}] 确认上传 {upload_ok} 次，{stage_status}", notify=True)
 
     def build_cloud_lottery_headers(self):
         token = getattr(self.cloudDisk, 'userToken', '')
@@ -2905,57 +2597,6 @@ class UserService:
         except:
             return 0
 
-    def query_cloud_phone_location_cloud(self):
-        province_code = str(getattr(self.cloudDisk, 'hometownProvinceCode', '') or '')
-        province_name = str(getattr(self.cloudDisk, 'hometownProvinceName', '') or '')
-        if province_code and province_name:
-            return province_code, province_name
-        token = getattr(self.cloudDisk, 'userToken', '')
-        mobile = getattr(self, 'account_mobile', '') or getattr(self, 'mobile', '')
-        headers = self.build_cloud_hometown_headers({"X-SH-Access-Token": ""})
-        if not token or not mobile or not headers:
-            return "", ""
-        try:
-            res = self.session.post(
-                self.cloudDiskUrls['queryPhoneLocation'],
-                json={"mobile": self.encrypt_data_cloud(mobile, "CBWGjFHjZdhTf7h8")},
-                headers=headers,
-                timeout=10,
-            ).json()
-            if str(res.get('meta', {}).get('code')) == '200':
-                result = res.get('result') or {}
-                province_code = str(result.get('provinceCode') or '')
-                province_name = str(result.get('provinceName') or '')
-                if province_code and province_name:
-                    self.cloudDisk.hometownProvinceCode = province_code
-                    self.cloudDisk.hometownProvinceName = province_name
-                    self.log(f"家乡打卡 - 归属地: {province_name}({province_code})")
-                    return province_code, province_name
-            self.log(f"云盘任务: 查询号码归属地失败: {res}")
-        except Exception as e:
-            self.log(f"云盘任务: 查询号码归属地异常: {e}")
-        return "", ""
-
-    def get_cloud_activity_province(self):
-        province_code = str(getattr(self.cloudDisk, 'hometownProvinceCode', '') or '')
-        province_name = str(getattr(self.cloudDisk, 'hometownProvinceName', '') or '')
-        if province_code and province_name:
-            return province_code, province_name
-        province_code, province_name = self.query_cloud_phone_location_cloud()
-        if province_code and province_name:
-            return province_code, province_name
-        if (not hasattr(self, 'city_info')) or (not self.city_info):
-            self.get_city_info()
-        if not isinstance(getattr(self, 'city_info', None), list) or not self.city_info:
-            return "", ""
-        city = self.city_info[0] if isinstance(self.city_info[0], dict) else {}
-        province_code = str(city.get('proCode') or city.get('standardProvinceCode') or "").lstrip('0')
-        province_name = str(city.get('proName') or city.get('provinceName') or "")
-        if province_code and province_name:
-            self.cloudDisk.hometownProvinceCode = province_code
-            self.cloudDisk.hometownProvinceName = province_name
-        return province_code, province_name
-
     def query_cloud_lottery_times_cloud(self, activity_id, headers=None):
         if not activity_id:
             return None
@@ -2967,47 +2608,15 @@ class UserService:
         self.cloudDisk.lotteryTimesResult = res
         return res
 
-    def ensure_cloud_lottery_activity_open_cloud(self, activity_id):
+    def cloud_lottery_is_open(self, activity_id):
         headers = self.build_cloud_activity_headers(activity_id)
         if not headers:
             return False
-        try:
-            check_headers = dict(headers)
-            check_headers['requestTime'] = str(int(time.time() * 1000))
-            check_res = self.session.get(self.cloudDiskUrls['checkActivityStatus'], params={"activityId": activity_id}, headers=check_headers, timeout=10).json()
-            if str(check_res.get('meta', {}).get('code')) == '200' and str(check_res.get('result', {}).get('state')) == '1':
-                if activity_id == 'MjU=':
-                    self.log("家乡打卡 - 开启结果：开启成功")
-                return True
-        except Exception as e:
-            self.log(f"云盘任务: 查询抽奖活动开启状态失败: {e}")
-        province_code, province_name = self.get_cloud_activity_province()
-        if not province_code or not province_name:
-            self.log("云盘任务: 开启抽奖活动失败，缺少省份信息")
-            return False
-        try:
-            open_headers = dict(headers)
-            open_headers['requestTime'] = str(int(time.time() * 1000))
-            res = self.session.post(
-                self.cloudDiskUrls['openActivity'],
-                json={"activityId": activity_id, "provinceCode": province_code, "provinceName": province_name},
-                headers=open_headers,
-                timeout=10,
-            ).json()
-            if str(res.get('meta', {}).get('code')) == '200' and str(res.get('result', {}).get('state')) == '1':
-                if activity_id == 'MjU=':
-                    self.log("家乡打卡 - 开启结果：开启成功")
-                else:
-                    self.log(f"云盘任务: 抽奖活动[{activity_id}] 已开启")
-                return True
-            if activity_id == 'MjU=':
-                message = res.get('msg') or res.get('meta', {}).get('message') or '开启失败'
-                self.log(f"家乡打卡 - 开启结果：{message}")
-            else:
-                self.log(f"云盘任务: 开启抽奖活动失败: {res}")
-        except Exception as e:
-            self.log(f"云盘任务: 开启抽奖活动异常: {e}")
-        return False
+        headers["requestTime"] = str(int(time.time() * 1000))
+        result = self.session.get(self.cloudDiskUrls["checkActivityStatus"],
+                                  params={"activityId": activity_id}, headers=headers, timeout=10).json()
+        return (str((result.get("meta") or {}).get("code")) == "200"
+                and str((result.get("result") or {}).get("state")) == "1")
 
     def query_cloud_lottery_record_cloud(self, activity_id):
         if not activity_id:
@@ -3081,29 +2690,12 @@ class UserService:
                     "file": (file_name, file_obj, "image/jpeg"),
                 }
                 res = self.request_direct("POST", self.cloudDiskUrls['activityUpload2C'], headers=headers, files=files, timeout=UNICOM_CLOUD_UPLOAD_TIMEOUT)
-            res_json = {}
-            try:
-                res_json = res.json()
-            except:
-                pass
-            code = str(res_json.get('code', ''))
-            meta_code = str(res_json.get('meta', {}).get('code', ''))
-            if res.status_code == 200 and (code in ('200', '0', '0000') or meta_code in ('200', '0', '0000')):
-                self.cloudDisk.uploadedFileCount = int(getattr(self.cloudDisk, 'uploadedFileCount', 0) or 0) + 1
-                if activity_id == 'MjU=':
-                    self.log("家乡打卡 - 上传成功")
-                else:
-                    self.log("云盘任务: 活动上传成功，正在刷新抽奖次数...")
+            if self.cloud_upload_confirmed(res):
+                self.log("云盘任务: 活动上传成功，正在刷新抽奖次数")
                 return True
-            if activity_id == 'MjU=':
-                self.log(f"家乡打卡 - 上传失败: HTTP {res.status_code}")
-            else:
-                self.log(f"云盘任务: 活动上传失败: HTTP {res.status_code} {res_json if res_json else res.text[:200]}")
-        except Exception as e:
-            if activity_id == 'MjU=':
-                self.log(f"家乡打卡 - 上传异常: {e}")
-            else:
-                self.log(f"云盘任务: 活动上传异常: {e}")
+            self.log(f"云盘任务: 活动上传结果未确认（HTTP {res.status_code}）")
+        except (OSError, ValueError, requests.RequestException) as exc:
+            self.log(f"云盘任务: 活动上传异常（{type(exc).__name__}）")
         return False
 
     def wait_cloud_lottery_times_cloud(self, activity_id, wait_seconds=8):
@@ -3126,8 +2718,9 @@ class UserService:
         headers = self.build_cloud_lottery_headers()
         if not headers:
             return None
-        custom_id = os.environ.get("UNICOM_CLOUD_LOTTERY_ACTIVITY_ID", "").strip()
-        activity_id = custom_id or "MjU="
+        activity_id = os.environ.get("UNICOM_CLOUD_LOTTERY_ACTIVITY_ID", "").strip()
+        if not activity_id:
+            return None
         try:
             check_headers = dict(headers)
             check_headers['requestTime'] = str(int(time.time() * 1000))
@@ -3138,7 +2731,10 @@ class UserService:
                 self.cloudDisk.lotteryTimesResult = res
                 self.log("云盘任务: 开始执行抽奖活动")
                 return activity_id
-            self.log(f"云盘任务: 抽奖活动[{activity_id}] 无效: {res}")
+            if meta_code == "90003601":
+                self.log("云盘任务: 抽奖活动不存在或已过期（90003601），跳过")
+            else:
+                self.log(f"云盘任务: 抽奖活动状态未确认（{meta_code}），跳过")
         except Exception as e:
             self.log(f"云盘任务: 查询抽奖活动[{activity_id}]失败: {e}")
         return None
@@ -3149,7 +2745,6 @@ class UserService:
             return
         activity_id = self.get_cloud_lottery_activity_id_cloud()
         if not activity_id:
-            self.log("云盘任务: 未找到有效抽奖活动")
             return
         try:
             times_res = getattr(self.cloudDisk, 'lotteryTimesResult', None)
@@ -3157,13 +2752,20 @@ class UserService:
                 times_res = self.query_cloud_lottery_times_cloud(activity_id, headers)
             times_code = str(times_res.get('meta', {}).get('code'))
             draw_count = self.get_cloud_lottery_draw_count(times_res) if times_code == '200' else 0
-            if times_code == '90003603' or draw_count <= 0:
-                if self.ensure_cloud_lottery_activity_open_cloud(activity_id) and self.do_activity_upload_cloud(activity_id):
-                    refreshed = self.wait_cloud_lottery_times_cloud(activity_id)
-                    if isinstance(refreshed, dict):
-                        times_res = refreshed
-                        times_code = str(times_res.get('meta', {}).get('code'))
-                        draw_count = self.get_cloud_lottery_draw_count(times_res) if times_code == '200' else 0
+            if times_code == '90003603' or (times_code == '200' and draw_count <= 0):
+                if not self.get_cloud_upload_file_path():
+                    self.log("云盘任务: 当前无抽奖次数，跳过上传")
+                    return
+                if not self.cloud_lottery_is_open(activity_id):
+                    self.log("云盘任务: 未确认活动已开通，跳过")
+                    return
+                if not self.do_activity_upload_cloud(activity_id):
+                    return
+                refreshed = self.wait_cloud_lottery_times_cloud(activity_id)
+                if isinstance(refreshed, dict):
+                    times_res = refreshed
+                    times_code = str(times_res.get('meta', {}).get('code'))
+                    draw_count = self.get_cloud_lottery_draw_count(times_res) if times_code == '200' else 0
             if activity_id == 'MjU=':
                 self.query_cloud_lottery_record_cloud(activity_id)
             if times_code == '90003603':
@@ -3247,49 +2849,6 @@ class UserService:
             'x-request-signature': signature,
         }
 
-    def run_generic_cloud_task(self, task_code, task_name):
-        self.log(f"云盘任务: [{task_name}] 尝试通用完成接口")
-        self.toFinish_cloud(task_code, task_name, False)
-        time.sleep(2)
-        self.handle_unknown_task_cloud(task_code, task_name)
-        time.sleep(3)
-        self.finalize_generic_task_cloud(task_code, task_name)
-
-    def handle_unknown_task_cloud(self, task_code, task_name=""):
-        token = getattr(self.cloudDisk, 'userToken', '')
-        if not token:
-            return False
-        headers = {
-            'User-Agent': 'LianTongYunPan/5.0.4 (iOS 16.3)',
-            'Accept': 'application/json, text/plain, */*',
-            'Content-Type': 'application/json',
-            'Accept-Encoding': 'br;q=1.0, gzip;q=0.9, deflate;q=0.8',
-            'Access-Token': token, 'X-YP-Access-Token': token,
-            'Client-Id': '1001000035', 'X-YP-Client-Id': '1001000035',
-            'App-Version': 'yp-app/5.0.4', 'app-type': 'liantongyunpanapp',
-            'Sys-Version': 'iOS/16.3',
-            'Accept-Language': 'zh-Hans-CN;q=1.0',
-        }
-        prefix = f"云盘任务: [{task_name}]" if task_name else "云盘任务: 未知任务"
-        try:
-            res = self.session.post(
-                self.cloudDiskUrls['taskFinish'],
-                json={"taskCode": task_code, "taskStatus": {"isBackUp": "1"}},
-                headers=headers,
-                timeout=10,
-            ).json()
-            meta_code = str(res.get('meta', {}).get('code'))
-            if meta_code == '90003600':
-                self.log(f"{prefix} 处理完成")
-                return True
-            if meta_code in ('200', '0') or str(res.get('code')) in ('200', '0', '0000'):
-                self.log(f"{prefix} 处理完成: {res.get('msg', res.get('meta', {}).get('message', '成功'))}")
-                return True
-            self.log(f"{prefix} 处理失败: {res}")
-        except Exception as e:
-            self.log(f"云盘任务: [{task_name or task_code}] 处理失败: {e}")
-        return False
-
     def ltyp_task(self, is_query_only=False):
         self.log("==== 联通云盘任务 ====")
         self.init_cloud_urls()
@@ -3306,20 +2865,19 @@ class UserService:
         if not token: return
         time.sleep(0.5)
         self.get_userInfo_cloud()
-        self.init_cloud_task_records_state()
         if is_query_only:
-            self.log("云盘任务: [查询模式] 跳过任务执行...")
-            self.get_userInfo_cloud()
+            self.log("云盘任务: [查询模式] 跳过任务执行")
             return
+        self.init_cloud_task_records_state()
         time.sleep(0.5)
         self.get_secret_key_cloud()
         self.get_taskDetail_cloud()
         time.sleep(0.5)
         self.get_userInfo_cloud()
-        time.sleep(2)
-        self.draw_lottery_cloud()
-        time.sleep(2)
-        self.clean_duplicate_files_cloud()
+        if os.environ.get("UNICOM_CLOUD_LOTTERY_ACTIVITY_ID", "").strip():
+            self.draw_lottery_cloud()
+        else:
+            self.log("云盘任务: 未配置有效活动 ID，跳过抽奖")
 
     def getTicketByNative_sec(self):
         for attempt in range(1, 4):
@@ -3468,99 +3026,6 @@ class UserService:
             'x-request-signature': signature,
         }
 
-    def operateBlacklist_sec(self, phone_number, type_val):
-        type_name = "添加" if type_val == 0 else "删除"
-        self.log(f"安全管家: 正在执行{type_name}黑名单号码: {phone_number}")
-        try:
-            url = "https://uca.wo116114.com/sjgj/woAssistant/umm/configs/v1/config?product_line=uasp&entry_point=h5&entry_point_id=wxdefbc1986dc757a6"
-            headers = {
-                "User-Agent": "ChinaUnicom4.x/12.3.1 (com.chinaunicom.mobilebusiness; build:77; iOS 16.6.0) Alamofire/4.7.3 unicom{version:iphone_c@12.0301}",
-                "auth-sa-token": self.sec_token,
-                "clientType": "uasp_unicom_applet",
-                "token": self.sec_token,
-                "Cookie": f"devicedId={self.unicomTokenId}"
-            }
-            data = {
-                "productId": "91015539",
-                "type": 1,
-                "operationType": type_val,
-                "contents": [{ "content": phone_number, "contentTag": "", "nickname": None, "configTime": None }]
-            }
-            if type_val == 0:
-                data["blacklistSource"] = 0
-            res = self.session.post(url, json=data, headers=headers).json()
-            return res
-        except Exception as e:
-            self.log(f"operateBlacklist_sec error: {e}")
-            return None
-
-    def addToBlacklist_sec(self):
-        phone_number = "13088888888"
-        res = self.operateBlacklist_sec(phone_number, 0)
-        success_codes = ['0000', 0]
-        if res and (res.get('code') in success_codes or res.get('msg') == '成功'):
-            self.log("安全管家: ✅ 添加黑名单成功。")
-            return
-        is_duplicate = res and res.get('msg') and "号码已存在" in res.get('msg')
-        if is_duplicate:
-            self.log(f"安全管家: ⚠️ 检测到号码 {phone_number} 已存在，执行先删除后添加流程。")
-            del_res = self.operateBlacklist_sec(phone_number, 1)
-            is_del_success = del_res and (del_res.get('code') in success_codes or (del_res.get('msg') and ("成功" in del_res.get('msg') or "不在黑名单" in del_res.get('msg'))))
-            if is_del_success:
-                self.log("安全管家: ✅ 删除旧记录成功，等待 2 秒后重新添加...")
-                time.sleep(2)
-                retry_res = self.operateBlacklist_sec(phone_number, 0)
-                if retry_res and (retry_res.get('code') in success_codes or retry_res.get('msg') == '成功'):
-                    self.log("安全管家: ✅ 重新添加黑名单成功。")
-                else:
-                    self.log(f"安全管家: ❌ 重新添加失败: {retry_res.get('msg')}")
-            else:
-                self.log("安全管家: ❌ 删除旧记录失败，无法继续添加。")
-        else:
-            self.log(f"安全管家: ❌ 添加黑名单失败: {res.get('msg') if res else '无响应'}")
-
-    def markPhoneNumber_sec(self):
-        try:
-            url = "https://uca.wo116114.com/sjgj/unicomAssistant/uasp/configs/v1/addressBook/saveTagPhone?product_line=uasp&entry_point=h5&entry_point_id=wxdefbc1986dc757a6"
-            headers = {
-                "User-Agent": "ChinaUnicom4.x/12.3.1 (com.chinaunicom.mobilebusiness; build:77; iOS 16.6.0) Alamofire/4.7.3 unicom{version:iphone_c@12.0301}",
-                "auth-sa-token": self.sec_token,
-                "clientType": "uasp_unicom_applet"
-            }
-            data = { "tagPhoneNo": "13088330789", "tagIds": [26], "status": 0, "productId": "91311616" }
-            self.session.post(url, json=data, headers=headers)
-            self.log("安全管家: 执行号码标记。")
-        except Exception as e:
-            self.log(f"markPhoneNumber_sec error: {e}")
-
-    def syncAddressBook_sec(self):
-        try:
-            url = "https://uca.wo116114.com/sjgj/unicomAssistant/uasp/configs/v1/addressBookBatchConfig?product_line=uasp&entry_point=h5&entry_point_id=edop_unicom_3a6cc75a"
-            headers = {
-                "User-Agent": "ChinaUnicom4.x/12.3.1 (com.chinaunicom.mobilebusiness; build:77; iOS 16.6.0) Alamofire/4.7.3 unicom{version:iphone_c@12.0301}",
-                "auth-sa-token": self.sec_token,
-                "clientType": "uasp_unicom_applet"
-            }
-            data = { "addressBookDTOList": [{ "addressBookPhoneNo": "13088888888", "addressBookName": "水水" }], "productId": "91311616", "opType": "1" }
-            self.session.post(url, json=data, headers=headers)
-            self.log("安全管家: 执行同步通讯录。")
-        except Exception as e:
-             self.log(f"syncAddressBook_sec error: {e}")
-
-    def setInterceptionRules_sec(self):
-        try:
-            url = "https://uca.wo116114.com/sjgj/woAssistant/umm/configs/v1/config?product_line=uasp&entry_point=h5&entry_point_id=wxdefbc1986dc757a6"
-            headers = {
-                "User-Agent": "ChinaUnicom4.x/12.3.1 (com.chinaunicom.mobilebusiness; build:77; iOS 16.6.0) Alamofire/4.7.3 unicom{version:iphone_c@12.0301}",
-                "auth-sa-token": self.sec_token,
-                "clientType": "uasp_unicom_applet"
-            }
-            data = { "contents": [{ "name": "rings-once", "contentTag": "8", "contentName": "响一声", "content": "0", "icon": "alerting" }], "operationType": 0, "type": 3, "productId": "91311616" }
-            self.session.post(url, json=data, headers=headers)
-            self.log("安全管家: 执行设置拦截规则。")
-        except Exception as e:
-             self.log(f"setInterceptionRules_sec error: {e}")
-
     def viewWeeklyStatus_sec(self):
         try:
             url = "https://uca.wo116114.com/sjgj/unicomAssistant/uasp/configs/v1/weeklySwitchStatus?product_line=uasp&entry_point=h5&entry_point_id=wxdefbc1986dc757a6"
@@ -3606,6 +3071,8 @@ class UserService:
             self.log(f"receivePoints_sec error: {e}")
 
     def finishTask_sec(self, taskCode, taskName):
+        if taskName != "联通助理-查看周报":
+            return
         try:
             url = "https://m.jf.10010.com/jf-external-application/jftask/toFinish"
             headers = {
@@ -3619,20 +3086,14 @@ class UserService:
             headers.update(self.build_signature_headers_sec())
             if hasattr(self, 'sec_jeaId') and self.sec_jeaId:
                 headers["Cookie"] = f"_jea_id={self.sec_jeaId};"
-            self.session.post(url, json={ "taskCode": taskCode }, headers=headers)
+            res = self.session.post(url, json={"taskCode": taskCode}, headers=headers, timeout=10).json()
+            if str(res.get("code")) != "0000":
+                self.log(f"安全管家: [{taskName}] 未能开启，跳过")
+                return
             self.log(f"安全管家: 开启任务 [{taskName}]")
-            if taskName == "联通助理-添加黑名单":
-                self.addToBlacklist_sec()
-            elif taskName == "联通助理-号码标记":
-                self.markPhoneNumber_sec()
-            elif taskName == "联通助理-同步通讯录":
-                self.syncAddressBook_sec()
-            elif taskName == "联通助理-骚扰拦截设置":
-                self.setInterceptionRules_sec()
-            elif taskName == "联通助理-查看周报":
-                self.viewWeeklyStatus_sec()
-                self.queryKeyData_sec()
-                self.viewWeeklySummary_sec()
+            self.viewWeeklyStatus_sec()
+            self.queryKeyData_sec()
+            self.viewWeeklySummary_sec()
         except Exception as e:
             self.log(f"finishTask_sec error: {e}")
 
@@ -3648,8 +3109,14 @@ class UserService:
             headers.update(self.build_signature_headers_sec())
             if hasattr(self, 'sec_jeaId') and self.sec_jeaId:
                 headers["Cookie"] = f"_jea_id={self.sec_jeaId};"
-            res = self.session.post(url, json={ "taskCode": taskCode }, headers=headers).json()
-            self.log(f"安全管家: 完成签到: {res.get('msg') if res else '状态未知'}")
+            res = self.session.post(url, json={"taskCode": taskCode}, headers=headers, timeout=10).json()
+            msg = res.get("msg") or res.get("message") or ""
+            if "付费用户" in msg or "订购关系不存在" in msg:
+                self.log("安全管家: 签到需付费用户资格，跳过")
+            elif str(res.get("code")) == "0000" and (res.get("data") or {}).get("score"):
+                self.log(f"安全管家: 签到获得 {res['data']['score']} 积分")
+            else:
+                self.log(f"安全管家: 签到反馈 {msg or '状态未确认'}，以实际积分为准")
         except Exception as e:
             self.log(f"signIn_sec error: {e}")
 
@@ -3669,60 +3136,27 @@ class UserService:
                 self.log("安全管家: 查询任务列表失败或响应格式错误。")
                 return
             taskList = res['data']['taskDetail']['taskList']
-            executableTaskNames = [
-                "联通助理-添加黑名单",
-                "联通助理-号码标记",
-                "联通助理-同步通讯录",
-                "联通助理-骚扰拦截设置",
-                "联通助理-查看周报"
-            ]
-            executableTasks = []
-            skippedTasks = []
+            # 仅允许签到和只读周报。服务端新增的任务不能隐式获得写入权限。
             for task in taskList:
-                isKnown = task['taskName'] in executableTaskNames or "签到" in task['taskName']
-                if isKnown:
-                    executableTasks.append(task)
+                name = task.get("taskName") or ""
+                code = task.get("taskCode")
+                is_sign = re.fullmatch(r"(?:(?:联通助理|联通安全管家)-)?(?:每日)?签到[0-9]*", name)
+                if not code or not (is_sign or name == "联通助理-查看周报"):
+                    self.log(f"安全管家: 跳过 [{name}]")
+                    continue
+                finished = int(task.get("finishCount") or 0)
+                required = int(task.get("needCount") or 0)
+                state = task.get("finishText", "")
+                self.log(f"安全管家: [{name}] {finished}/{required} - {state}")
+                if state == "待领取":
+                    self.receivePoints_sec(code)
+                elif state in ("已完成", "已领取") or finished >= required:
+                    continue
+                elif is_sign:
+                    self.signIn_sec(code)
                 else:
-                    skippedTasks.append(task)
-            unfinished_skipped = [t for t in skippedTasks if t['finishCount'] != t['needCount']]
-            if unfinished_skipped:
-                skipped_names = ", ".join([f"[{t['taskName']}]" for t in unfinished_skipped])
-                self.log(f"安全管家: 跳过: {skipped_names}")
-            for task in executableTasks:
-                taskName = task['taskName']
-                taskCode = task['taskCode']
-                finishCount = int(task['finishCount'])
-                needCount = int(task['needCount'])
-                finishText = task.get('finishText', '')
-                self.log(f"安全管家: [{taskName}]: {finishCount}/{needCount} - {finishText}")
-                if finishCount != needCount:
-                    remaining = needCount - finishCount
-                    self.log(f"安全管家: 任务未完成，需要再执行 {remaining} 次")
-                    for i in range(remaining):
-                        time.sleep(3)
-                        try:
-                            if "签到" in taskName:
-                                self.signIn_sec(taskCode)
-                            else:
-                                self.finishTask_sec(taskCode, taskName)
-                            if "签到" not in taskName:
-                                time.sleep(10)
-                                self.receivePoints_sec(taskCode)
-                            else:
-                                self.receivePoints_sec(taskCode)
-                                break
-                        except Exception as e:
-                            self.log(f"安全管家: 执行 {taskCode} 时出错: {e}")
-                            break
-                elif finishText == "待领取":
-                     try:
-                        time.sleep(3)
-                        self.receivePoints_sec(taskCode)
-                     except Exception as e:
-                        self.log(f"安全管家: 领取 {taskCode} 奖励时出错: {e}")
-                else:
-                    self.log(f"安全管家: [{taskName}] 任务已完成且奖励已领取")
-                self.log("安全管家: ---------------------")
+                    self.finishTask_sec(code, name)
+                # 本次操作不代表可手动领奖。仅按任务列表明确返回的“待领取”领取。
         except Exception as e:
             self.log(f"executeAllTasks_sec error: {e}")
 
@@ -3775,29 +3209,17 @@ class UserService:
         except Exception as e:
             self.log(f"安全管家: 异常: {e}")
 
-    def aiting_query_integral(self):
-        url = "https://m.jf.10010.com/jf-external-application/jftask/userInfo"
-        response = self.session.post(url, json={}, headers=self.aiting_jf_headers())
-        self.update_aiting_jea_id(response)
-        res = response.json()
-        if res.get('code') == '0000':
-            data = res.get('data', {})
-            self.log(f"积分概览: 今日已赚 {data.get('todayEarnScore')}, 当前余额 {data.get('availableScore')}", notify=True)
-
     def aiting_jf_headers(self, with_signature=False):
         headers = {
-            'ticket': unquote(self.aiting_biz_ticket),
-            'pageid': 's789081246969976832',
-            'clienttype': 'aiting_android',
-            'partnersid': '1706',
-            'content-type': 'application/json;charset=UTF-8',
-            'User-Agent': 'Mozilla/5.0 (Linux; Android 12; Redmi K30 Pro Build/SKQ1.220303.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/92.0.4515.159 Mobile Safari/537.36 WoReaderApp/Android',
-            'Origin': 'https://m.jf.10010.com',
-            'Host': 'm.jf.10010.com',
+            "ticket": self.aiting_biz_ticket,
+            "clienttype": "aiting_unicom",
+            "partnersid": "1706",
+            "User-Agent": COMMON_CONSTANTS["UA"],
+            "Origin": "https://m.jf.10010.com",
+            "Referer": self.aiting_referer,
         }
-        jea_id = getattr(self, 'aiting_jeaId', '')
-        if jea_id:
-            headers['Cookie'] = f"_jea_id={jea_id};"
+        if getattr(self, "aiting_jeaId", ""):
+            headers["Cookie"] = f"_jea_id={self.aiting_jeaId}"
         if with_signature:
             headers.update(self.build_signature_headers_aiting())
         return headers
@@ -3826,7 +3248,7 @@ class UserService:
             res = self.session.get(
                 "https://m.jf.10010.com/jf-external-application/jftask/getSecretKey",
                 headers=self.aiting_jf_headers(),
-                timeout=10,
+                timeout=10, allow_redirects=False, verify=True,
             )
             self.update_aiting_jea_id(res)
             data = res.json()
@@ -3834,9 +3256,9 @@ class UserService:
             if data.get('code') == '0000' and secret:
                 self.aiting_secretKey = secret.encode('utf-8')
                 return self.aiting_secretKey
-            self.log(f"爱听任务: getSecretKey 失败: {data}")
+            self.log(f"爱听任务: 积分服务初始化失败（{data.get('code', '未知')}）")
         except Exception as e:
-            self.log(f"爱听任务: getSecretKey 异常: {e}")
+            self.log(f"爱听任务: 积分服务初始化异常（{type(e).__name__}）")
         return None
 
     def build_signature_headers_aiting(self):
@@ -3944,39 +3366,23 @@ class UserService:
 
     def ttlxj_task(self, is_query_only=False):
         self.log("==== 天天领现金 ====")
-        for attempt in range(1, 31):
-            try:
-                ticket_res = self.openPlatLineNew("https://epay.10010.com/ci-mps-st-web/ttlxj/")
-                if not ticket_res or not ticket_res.get('ticket'):
-                    if attempt < 30:
-                        self.log(f"天天领现金: 获取Ticket失败，正在重试 ({attempt}/30)...")
-                        time.sleep(2)
-                        continue
-                    else:
-                        self.log("天天领现金: 获取Ticket失败，已达最大重试次数，跳过任务")
-                        return
-                ticket = ticket_res['ticket']
-                type_val = ticket_res['type']
-                if self.ttlxj_authorize(ticket, type_val, ticket_res['loc']):
-                    if self.ttlxj_auth_check():
-                         if is_query_only:
-                            self.ttlxj_query_available()
-                            return
-                         self.ttlxj_do_tasks()
-                         self.ttlxj_query_available()
-                         break
-                else:
-                     if attempt < 30:
-                        self.log(f"天天领现金: 授权失败，正在重试 ({attempt}/30)...")
-                        time.sleep(2)
-                     else:
-                        self.log("天天领现金: 授权失败，已达最大重试次数")
-            except Exception as e:
-                if attempt < 30:
-                    self.log(f"天天领现金: 任务异常 ({e})，正在重试 ({attempt}/30)...")
-                    time.sleep(2)
-                else:
-                    self.log(f"天天领现金: 任务异常: {e}")
+        for attempt in range(3):
+            ticket = self.openPlatLineNew("https://epay.10010.com/ci-mps-st-web/ttlxj/")
+            if ticket and ticket.get("ticket"):
+                break
+            if attempt < 2:
+                time.sleep(2)
+        else:
+            self.log("天天领现金: 获取业务票据失败，跳过")
+            return
+        # 仅对缺少入口票据做有限重试。打卡和查余额失败不能重新触发抽奖。
+        if not self.ttlxj_authorize(ticket["ticket"], ticket.get("type", ""), ticket.get("loc", "")):
+            return
+        if not self.ttlxj_auth_check():
+            return
+        if not is_query_only:
+            self.ttlxj_do_tasks()
+        self.ttlxj_query_available()
 
     def ttlxj_authorize(self, ticket, type_val, referer_url):
         try:
@@ -4005,13 +3411,13 @@ class UserService:
             if res.status_code == 200:
                 return True
             else:
-                self.log(f"天天领现金: Authorize失败[{res.status_code}]: {res.text}")
+                self.log(f"天天领现金: 业务授权失败（HTTP {res.status_code}）")
                 return False
         except Exception as e:
              self.log(f"ttlxj_authorize error: {e}")
              return False
 
-    def ttlxj_auth_check(self):
+    def ttlxj_auth_check(self, allow_login=True):
         try:
             url = "https://epay.10010.com/ps-pafs-auth-front/v1/auth/check"
             headers = {
@@ -4026,13 +3432,13 @@ class UserService:
                 self.tokenId = auth_info.get("tokenId", "")
                 self.epay_userId = auth_info.get("userId", "")
                 return True
-            elif code == "2101000100":
-                login_url = data.get("data", {}).get("woauth_login_url")
-                if login_url:
+            if code == "2101000100" and allow_login:
+                login_url = (data.get("data") or {}).get("woauth_login_url") or ""
+                parts = urlparse(login_url)
+                if parts.scheme == "https" and (parts.hostname or "").endswith(".10010.com"):
                     return self.ttlxj_login(login_url)
-            else:
-                self.log(f"天天领现金: AuthCheck失败[{code}]: {data.get('msg')}")
-                return False
+            self.log(f"天天领现金: 业务授权未通过（{code}），跳过")
+            return False
         except Exception as e:
             self.log(f"ttlxj_auth_check error: {e}")
             return False
@@ -4048,7 +3454,7 @@ class UserService:
                 rptid = qs.get('rptid', [''])[0]
                 if rptid:
                     self.rptId = rptid
-                    return self.ttlxj_auth_check()
+                    return self.ttlxj_auth_check(allow_login=False)
                 else:
                     self.log("天天领现金: Login跳转后无rptid")
             else:
@@ -4058,6 +3464,24 @@ class UserService:
             self.log(f"ttlxj_login error: {e}")
             return False
 
+    def ttlxj_result(self, response, action):
+        try:
+            body = response.json() if response is not None and response.ok else None
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            self.log(f"天天领现金: {action}结果未确认，未收到有效响应")
+            return None
+        data = body.get("data") if isinstance(body.get("data"), dict) else {}
+        code = str(body.get("code", ""))
+        if code == "0000":
+            if "returnCode" not in data or str(data["returnCode"]) in ("0", "0000"):
+                return data
+            code = str(data["returnCode"])
+        message = data.get("returnMsg") or body.get("msg") or "服务未返回原因"
+        self.log(f"天天领现金: {action}失败（{code}）{message}")
+        return None
+
     def ttlxj_do_tasks(self):
         info_url = "https://epay.10010.com/ci-mcss-party-front/v1/ttlxj/userDrawInfo"
         headers = {
@@ -4065,21 +3489,17 @@ class UserService:
             "authinfo": self.get_epay_authinfo()
         }
         res = self.request("post", info_url, json={}, headers=headers)
-        if not res: return
-        data = res.json()
-        if data.get('code') == '0000':
-            day_of_week = data.get("data", {}).get("dayOfWeek", "")
-            draw_key = f"day{day_of_week}"
-            has_not_clocked_in = data.get("data", {}).get(draw_key) == "1"
-            if has_not_clocked_in:
-                self.log(f"天天领现金: 今天未打卡", notify=True)
-                today_js = (datetime.now().weekday() + 1) % 7
-                draw_type = "C" if today_js == 0 else "B"
-                self.ttlxj_unifyDrawNew(draw_type)
-            else:
-                 self.log(f"天天领现金: 今天已打卡", notify=True)
+        data = self.ttlxj_result(res, "查询打卡状态")
+        if data is None:
+            return
+        state = str(data.get(f"day{data.get('dayOfWeek')}"))
+        if state == "1":
+            self.log("天天领现金: 今天未打卡")
+            self.ttlxj_unifyDrawNew("C" if datetime.now().weekday() == 6 else "B")
+        elif state == "0":
+            self.log("天天领现金: 今天已打卡", notify=True)
         else:
-            self.log(f"天天领现金: 查询失败: {data.get('msg')}")
+            self.log("天天领现金: 打卡状态未确认，跳过抽奖")
 
     def ttlxj_unifyDrawNew(self, draw_type):
         draw_url = "https://epay.10010.com/ci-mcss-party-front/v1/ttlxj/unifyDrawNew"
@@ -4092,14 +3512,18 @@ class UserService:
             "bizFrom": "225",
             "activityId": "TTLXJ20210330"
         }
-        res = self.request("post", draw_url, data=req_data, headers=headers)
-        if not res: return
-        data = res.json()
-        if data.get('code') == '0000':
-            prize = data.get('data', {}).get('prizeName', '未知奖品')
-            self.log(f"天天领现金: 抽奖成功: {prize}", notify=True)
+        res = self.request("post", draw_url, data=req_data, headers=headers, allow_failover=False)
+        data = self.ttlxj_result(res, "打卡")
+        if data is None:
+            return
+        prize = str(data.get("prizeName") or data.get("awardTipContent") or "").strip()
+        amount = data.get("amount")
+        if "xx" in prize and amount not in (None, ""):
+            prize = prize.replace("xx", str(amount))
+        if prize and "xx" not in prize:
+            self.log(f"天天领现金: 打卡结果 {prize}", notify=True)
         else:
-            self.log(f"天天领现金: 抽奖失败: {data.get('msg')}")
+            self.log("天天领现金: 奖励未确认，请核对立减金明细", notify=True)
 
     def ttlxj_query_available(self):
         avail_url = "https://epay.10010.com/ci-mcss-party-front/v1/ttlxj/queryAvailable"
@@ -4108,595 +3532,196 @@ class UserService:
             "authinfo": self.get_epay_authinfo()
         }
         res = self.request("post", avail_url, json={}, headers=headers)
-        if not res: return
-        data = res.json()
-        if data.get('code') == '0000':
-            d = data.get('data', {})
-            amount_raw = int(d.get('availableAmount', '0'))
+        d = self.ttlxj_result(res, "查询余额")
+        if d is None:
+            return
+        try:
+            amount_raw = int(d.get('availableAmount'))
             amount_yuan = f"{amount_raw / 100:.2f}"
             msg = f"天天领现金: 可用立减金: {amount_yuan}元"
-            seven_day = int(d.get('sevenDayExpireAmount', 0))
+            seven_day = int(d.get('sevenDayExpireAmount') or 0)
             if seven_day > 0:
                 msg += f", 7天内过期立减金: {seven_day / 100:.2f}元"
-            min_exp_amt = int(d.get('minExpireAmount', 0))
+            min_exp_amt = int(d.get('minExpireAmount') or 0)
             min_exp_date = d.get('minExpireDate')
             if min_exp_amt > 0 and min_exp_date:
                 msg += f", 最早过期立减金: {min_exp_amt / 100:.2f}元 -- {min_exp_date}过期"
             self.log(msg, notify=True)
-        else:
-            self.log(f"天天领现金: 查询余额失败: {data.get('msg')}")
-
-    def aiting_get_aes(self, data, key):
-        iv_str = "16-Bytes--String"
-        key_bytes = key[:16].encode('utf-8')
-        iv_bytes = iv_str[:16].encode('utf-8')
-        text = json.dumps(data, separators=(',', ':')) if isinstance(data, (dict, list)) else str(data)
-        padded_data = pad(text.encode('utf-8'), 16)
-        cipher = AES.new(key_bytes, AES.MODE_CBC, iv_bytes)
-        ciphertext = cipher.encrypt(padded_data)
-        hex_str = ciphertext.hex()
-        return base64.b64encode(hex_str.encode('utf-8')).decode('utf-8')
-
-    def aiting_aes_encrypt(self, data, key, iv):
-        key_bytes = key.encode('utf-8')
-        iv_bytes = iv.encode('utf-8')
-        text = json.dumps(data, separators=(',', ':')) if isinstance(data, (dict, list)) else str(data)
-        padded_data = pad(text.encode('utf-8'), 16)
-        cipher = AES.new(key_bytes, AES.MODE_CBC, iv_bytes)
-        ciphertext = cipher.encrypt(padded_data)
-        hex_str = ciphertext.hex().upper()
-        return base64.b64encode(hex_str.encode('utf-8')).decode('utf-8')
-
-    def aiting_md5(self, text):
-        return hashlib.md5(text.encode('utf-8')).hexdigest()
-
-    def aiting_generate_sign(self, params, key):
-        sorted_keys = sorted(params.keys())
-        sign_str = '&'.join([f"{k}={params[k]}" for k in sorted_keys])
-        final_str = f"{sign_str}&key={key}"
-        return self.aiting_md5(final_str)
-
-    def aiting_timestamp(self):
-        return str(int(time.time() * 1000))
-
-    def aiting_nonce(self):
-        return str(random.randint(100000, 999999))
-
-    def aiting_generate_woid(self, imei):
-        random6 = ''.join(random.choices(string.ascii_letters + string.digits, k=6))
-        imei8 = imei[:8] if len(imei) >= 8 else imei.ljust(8, '0')
-        random4 = ''.join(random.choices(string.ascii_letters + string.digits, k=4))
-        random2 = ''.join(random.choices(string.ascii_letters + string.digits, k=2))
-        return f"WOA{random6}{imei8}LOT{random4}LV{random2}"
-
-    def aiting_calculate_clientconfirm(self, userid, imei):
-        plaintext = f"android{userid}{imei}"
-        return self.aiting_aes_encrypt(plaintext, AITING_AES_KEY, AITING_AES_IV)
-
-    def aiting_calculate_passcode(self, timestamp, phone):
-        return self.aiting_md5(timestamp + phone + AITING_CLIENT_KEY)
-
-    def aiting_build_statisticsinfo(self, userid, useraccount, imei, clientconfirm):
-        params = {
-            'channelid': '28015001',
-            'sid': ''.join(random.choices(string.ascii_letters + string.digits + "_-", k=20)),
-            'eid': ''.join(random.choices(string.ascii_letters + string.digits + "_", k=20)),
-            'osversion': 'Android12',
-            'clientallid': '000000100000000000058.0.2.1225',
-            'display': '2400_1080',
-            'ip': '192.168.3.24',
-            'nettypename': 'wifi',
-            'version': '802',
-            'versionname': '8.0.2',
-            'terminalName': 'Redmi',
-            'terminalType': 'Redmi_K30_Pro',
-            'udid': 'null',
-            'woid': self.aiting_generate_woid(imei),
-            'useraccount': useraccount,
-            'userid': userid,
-            'clientconfirm': clientconfirm
-        }
-        return '&'.join([f"{k}={params[k]}" for k in params])
-
-    def generate_random_imei(self):
-        tac = ''.join([str(random.randint(0, 9)) for _ in range(8)])
-        snr = ''.join([str(random.randint(0, 9)) for _ in range(6)])
-        imei_raw = tac + snr
-        digits = [int(d) for d in imei_raw]
-        for i in range(len(digits) - 1, -1, -2):
-            digits[i] *= 2
-            if digits[i] > 9: digits[i] -= 9
-        total = sum(digits)
-        check_digit = (10 - (total % 10)) % 10
-        return imei_raw + str(check_digit)
-
-    def aiting_woread_login(self, phone):
-        access_token = "ODZERTZCMjA1NTg1MTFFNDNFMThDRDYw"
-        token_enc = ""
-        if self.token_online:
-             token_enc = self.aiting_get_aes(self.token_online, WOREAD_KEY)
-        else:
-             self.log("阅读专区: 未找到 token_online，尝试仅使用手机号登录")
-        phone_enc = self.aiting_get_aes(phone, WOREAD_KEY)
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-        if token_enc:
-            inner_data = {
-                "tokenOnline": token_enc,
-                "phone": phone_enc,
-                "timestamp": timestamp
-            }
-        else:
-            inner_data = {
-                "phone": phone_enc,
-                "timestamp": timestamp
-            }
-        sign_result = self.aiting_get_aes(inner_data, WOREAD_KEY)
-        url = "https://10010.woread.com.cn/ng_woread_service/rest/account/login"
-        body = {"sign": sign_result}
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Linux; Android 11; Redmi Note 10 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/92.0.4515.159 Mobile Safari/537.36",
-            "accesstoken": access_token,
-            "Content-Type": "application/json;charset=UTF-8",
-            "Origin": "https://10010.woread.com.cn"
-        }
-        res = self.session.post(url, json=body, headers=headers).json()
-        if res.get("code") == "0000":
-            return res.get("data", {}).get("token")
-        self.log(f"爱听登录: 沃阅读登录失败: {res}")
-        return None
-
-    def aiting_get_jwt_token(self, statisticsinfo):
-        timestamp = self.aiting_timestamp()
-        sign_params = {
-            'clientSource': '3',
-            'clientId': 'android',
-            'source': '3',
-            'timestamp': timestamp
-        }
-        sign_val = self.aiting_generate_sign(sign_params, AITING_SIGN_KEY_APPKEY)
-        client_id_const = "395DEDE9C1D6FE11B7C9C0D82B353E74"
-        client_id_b64 = base64.b64encode(client_id_const.encode('utf-8')).decode('utf-8')
-        body = {
-            'clientSource': '3',
-            'clientId': client_id_b64,
-            'source': '3',
-            'timestamp': timestamp,
-            'sign': sign_val
-        }
-        url = f"{AITING_BASE_URL}/oauth/client/appkey"
-        headers = {
-            'Skip-Authorization-Check': 'true',
-            'statisticsinfo': statisticsinfo,
-            "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 12; Redmi K30 Pro Build/SKQ1.220303.001)"
-        }
-        try:
-            res = self.session.post(url, json=body, headers=headers).json()
-            if res.get("code") == "0000" and res.get("key"):
-                return res.get("key")
-            self.log(f"爱听登录: 获取JWT失败: {res}")
-        except Exception as e:
-            self.log(f"爱听登录: 获取JWT异常: {e}")
-        return None
-
-    def aiting_api_login(self, phone, useraccount, jwt_token, statisticsinfo):
-        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-        passcode = self.aiting_calculate_passcode(timestamp, phone)
-        query_params_list = [
-            'networktype=3', 'ua=Redmi+K30+Pro', 'isencode=false',
-            'clientversion=8.0.2', 'versionname=Android_1_1080x2356',
-            'channelid=28015001', 'userlabelisencode=0', 'validatecode=', 'sid=',
-            f"timestamp={timestamp}", f"passcode={passcode}"
-        ]
-        query_str = '&'.join(query_params_list)
-        final_account = useraccount
-        url = f"{AITING_BASE_URL}/mainrest/rest/read/user/ulogin/3/{final_account}/1/1/0?{query_str}"
-        req_time = self.aiting_timestamp()
-        nonce = self.aiting_nonce()
-        sign_params = {
-            'jwt': jwt_token,
-            'nonestr': nonce,
-            'osversion': 'Android12',
-            'terminalName': 'Redmi',
-            'timestamp': req_time
-        }
-        sorted_keys = sorted(sign_params.keys())
-        sign_str = '&'.join([f"{k}={sign_params[k]}" for k in sorted_keys])
-        requertid = self.aiting_md5(f"{sign_str}&key={AITING_SIGN_KEY_REQUERTID}")
-        headers = {
-            'statisticsinfo': statisticsinfo,
-            'requerttime': req_time,
-            'nonestr': nonce,
-            'requertid': requertid,
-            'AuthorizationClient': f"Bearer {jwt_token}",
-            'User-Agent': 'okhttp/4.9.0'
-        }
-        try:
-            res = self.session.get(url, headers=headers).json()
-            if res.get("code") == "0000" and res.get("message"):
-                msg = res.get("message")
-                token = msg.get("token")
-                userid = msg.get("userid")
-                if msg.get("accountinfo"):
-                    token = msg.get("accountinfo", {}).get("token") or token
-                    userid = msg.get("accountinfo", {}).get("userid") or userid
-                return {"token": token, "userid": userid}
-            self.log(f"爱听登录: 业务API登录失败: {res}")
-        except Exception as e:
-            self.log(f"爱听登录: 业务API异常: {e}")
-        return None
+        except (TypeError, ValueError):
+            self.log("天天领现金: 余额未确认，接口没有返回有效金额")
 
     def aiting_login_flow(self):
-        self.log("正在执行爱听登录流程...")
-        woread_token = self.aiting_woread_login(self.mobile)
-        if not woread_token: return False
-        self.aiting_woread_token = woread_token
-        imei = self.generate_random_imei()
-        userid = self.mobile
-        useraccount = self.mobile
-        clientconfirm = self.aiting_calculate_clientconfirm(userid, imei)
-        statisticsinfo = self.aiting_build_statisticsinfo(userid, useraccount, imei, clientconfirm)
-        self.aiting_statisticsinfo = statisticsinfo
-        jwt = self.aiting_get_jwt_token(statisticsinfo)
-        if not jwt: return False
-        self.aiting_jwt = jwt
-        login_data = self.aiting_api_login(self.mobile, useraccount, jwt, statisticsinfo)
-        if not login_data: return False
-        self.aiting_biz_token = login_data.get('token')
-        self.aiting_base_userid = login_data.get('userid') or self.mobile
-        self.log(f"✅ 爱听业务登录成功! Token已获取")
-        biz_ticket = self.aiting_get_ticket()
-        if biz_ticket:
-            self.aiting_biz_ticket = biz_ticket
-            return True
-        return False
-
-    def aiting_get_ticket(self):
-        url = f"{AITING_BASE_URL}/activity/rest/unicom/points/getInfoTicket"
-        timestamp = self.aiting_timestamp()
-        sign_params = {
-            "token": self.aiting_biz_token,
-            "timestamp": timestamp,
-            "userid": self.aiting_base_userid
+        # 复用授权的沃阅读会话，不启动阅读、分享或通知任务。
+        if not self.token_online or not re.fullmatch(r"1[0-9]{10}", self.account_mobile or ""):
+            self.log("爱听任务: 需要账号条目中的手机号和 Token，跳过")
+            return False
+        if not getattr(self, "woread_token", None) and not self.woread_login():
+            return False
+        if not (self.woread_token and getattr(self, "woread_verifycode", None)):
+            self.log("爱听任务: 沃阅读未返回完整授权，跳过")
+            return False
+        params = {
+            "timestamp": datetime.now().strftime("%Y%m%d%H%M%S"),
+            "token": self.woread_token,
+            "userId": self.woread_userid,
+            "userIndex": self.woread_userindex,
+            "userAccount": self.account_mobile,
+            "verifyCode": self.woread_verifycode,
         }
-        sign_val = self.aiting_generate_sign(sign_params, AITING_SIGN_KEY_API)
-        body = {
-            "sign": sign_val,
-            "timestamp": timestamp,
-            "token": self.aiting_biz_token,
-            "userid": self.aiting_base_userid
-        }
-        nonce = self.aiting_nonce()
-        head_sign_params = {
-            'jwt': self.aiting_jwt,
-            'nonestr': nonce,
-            'osversion': 'Android12',
-            'terminalName': 'Redmi',
-            'timestamp': timestamp
-        }
-        sorted_keys = sorted(head_sign_params.keys())
-        sign_str = '&'.join([f"{k}={head_sign_params[k]}" for k in sorted_keys])
-        final_sign_str = f"{sign_str}&key={AITING_SIGN_KEY_REQUERTID}"
-        requertid = self.aiting_md5(final_sign_str)
-        headers = {
-            "AuthorizationClient": f"Bearer {self.aiting_jwt}",
-            "statisticsinfo": self.aiting_statisticsinfo,
-            "requerttime": timestamp,
-            "nonestr": nonce,
-            "requertid": requertid
-        }
-        try:
-            res = self.session.post(url, json=body, headers=headers).json()
-            if res.get("code") == "0000":
-                msg = res.get("message", "")
-                if "ticket=" in msg:
-                    match = re.search(r'ticket=([^&]+)', msg)
-                    if match:
-                        return match.group(1)
-                return msg # Fallback if message is ticket itself? No, standard is URL.
-            self.log(f"爱听登录: 获取Ticket失败: {res}")
-        except Exception as e:
-            self.log(f"爱听登录: 获取Ticket异常: {e}")
-        return None
-
-    def jf_get_task_detail(self, ticket):
-        url = "https://m.jf.10010.com/jf-external-application/jftask/taskDetail"
-        headers = self.aiting_jf_headers()
-        headers['Referer'] = f"https://m.jf.10010.com/jf-external-application/index.html?ticket={ticket}&pageID=s789081246969976832"
-        response = self.session.post(url, json={}, headers=headers)
-        self.update_aiting_jea_id(response)
-        res = response.json()
-        return res.get("data", {}).get("taskDetail", {}).get("taskList", [])
-
-    def jf_to_finish(self, ticket, task_code):
-        url = "https://m.jf.10010.com/jf-external-application/jftask/toFinish"
         response = self.session.post(
-            url,
-            json={'taskCode': task_code},
-            headers=self.aiting_jf_headers(with_signature=True),
-        )
+            "https://10010.woread.com.cn/ng_woread_service/rest/activity/getPointCenterTicket",
+            json={"sign": self.woread_encrypt(params)},
+            headers={"accesstoken": self.woread_accesstoken},
+            timeout=15, allow_redirects=False, verify=True)
+        response.raise_for_status()
+        result = response.json()
+        if result.get("code") != "0000":
+            self.log(f"爱听任务: 积分中心授权失败（{result.get('code', '未知')}），仅跳过爱听")
+            return False
+        url = result.get("data")
+        parts = urlparse(url if isinstance(url, str) else "")
+        query = parts.query or parts.fragment.partition("?")[2]
+        ticket = parse_qs(query).get("ticket", [""])[0]
+        if parts.scheme != "https" or parts.netloc != "m.jf.10010.com" or not ticket:
+            self.log("爱听任务: 未取得有效的积分中心票据，跳过")
+            return False
+        self.aiting_referer = url
+        self.aiting_biz_ticket = ticket
+        return bool(self.get_secret_key_aiting())
+
+    def aiting_points_request(self, path, payload=None):
+        response = self.session.post(
+            f"https://m.jf.10010.com/jf-external-application/{path}",
+            json=payload or {}, headers=self.aiting_jf_headers(with_signature=True),
+            timeout=15, allow_redirects=False, verify=True)
+        response.raise_for_status()
         self.update_aiting_jea_id(response)
+        result = response.json()
+        if path == "uasptask/sign" and str(result.get("code")) == "4005":
+            self.log("爱听任务: 今日已签到")
+            return None
+        if result.get("code") != "0000":
+            self.log(f"爱听任务: {path} 失败（{result.get('code', '未知')}）")
+            return None
+        data = result.get("data")
+        return data if isinstance(data, dict) else {}
 
-    def jf_pop_up(self, ticket):
-        url = "https://m.jf.10010.com/jf-external-application/jftask/popUp"
-        response = self.session.post(url, json={}, headers=self.aiting_jf_headers())
-        self.update_aiting_jea_id(response)
-        res = response.json()
-        if isinstance(res, dict):
-            if res.get('code') == "0000" and res.get('data', {}).get('score'):
-                self.log(f"  └─ 🎉 获得 {res['data']['score']} 积分", notify=True)
-            elif res.get('code') != "0000":
-                self.log(f"  └─ 📝 积分弹窗返回: {res.get('desc', res)}")
-        return res
-
-    def aiting_complete_task_api(self, type_val):
-        timestamp = self.aiting_timestamp()
-        nonce = self.aiting_nonce()
-        sign_params = {'jwt': self.aiting_jwt, 'nonestr': nonce, 'osversion': 'Android12', 'terminalName': 'Redmi', 'timestamp': timestamp}
-        sign_str = '&'.join([f"{k}={sign_params[k]}" for k in sorted(sign_params.keys())])
-        requertid = self.aiting_md5(f"{sign_str}&key={AITING_SIGN_KEY_REQUERTID}")
-        body_params = {'source': '3', 'timestamp': timestamp, 'token': self.aiting_woread_token, 'type': str(type_val), 'userid': self.aiting_base_userid}
-        body_str = '&'.join([f"{k}={body_params[k]}" for k in sorted(body_params.keys())])
-        sign = self.aiting_md5(f"{body_str}&key={AITING_SIGN_KEY_API}")
-        url = f"{AITING_BASE_URL}/activity/rest/unicom/points/completiontask"
-        payload = {**body_params, 'sign': sign}
-        headers = {
-            'AuthorizationClient': f"Bearer {self.aiting_jwt}",
-            'requerttime': timestamp,
-            'nonestr': nonce,
-            'requertid': requertid,
-            'statisticsinfo': self.aiting_statisticsinfo
-        }
-        self.session.post(url, json=payload, headers=headers)
-
-    def aiting_get_secretkey(self):
-        timestamp = self.aiting_timestamp()
-        nonce = self.aiting_nonce()
-        sign_params = {'jwt': self.aiting_jwt, 'nonestr': nonce, 'osversion': 'Android12', 'terminalName': 'Redmi', 'timestamp': timestamp}
-        sign_str = '&'.join([f"{k}={sign_params[k]}" for k in sorted(sign_params.keys())])
-        requertid = self.aiting_md5(f"{sign_str}&key={AITING_SIGN_KEY_REQUERTID}")
-        url = f"https://woread.com.cn/rest/read/statistics/getsecretkey/3/{self.aiting_base_userid}"
-        headers = {
-            'AuthorizationClient': f"Bearer {self.aiting_jwt}",
-            'requerttime': timestamp, 'nonestr': nonce, 'requertid': requertid,
-            'statisticsinfo': self.aiting_statisticsinfo, 'User-Agent': 'okhttp/4.9.0'
-        }
-        params = {'token': self.aiting_woread_token}
-        res = self.session.get(url, params=params, headers=headers).json()
-        if res.get("code") == "0000":
-            return res.get("message")
-        return None
-
-    def aiting_add_read_time(self, read_time_seconds):
-        secretkey = self.aiting_get_secretkey()
-        if not secretkey: return
-        timestamp = self.aiting_timestamp()
-        count_time_str = str(read_time_seconds * 1000)
-        book_id = "4524960"
-        data_obj = {
-            "userid": self.aiting_base_userid,
-            "counttime": count_time_str,
-            "timestamp": timestamp,
-            "secretkey": secretkey,
-            "cntindex": book_id,
-            "cnttype": 1,
-            "readtype": 1
-        }
-        encrypted = self.aiting_aes_encrypt(data_obj, ADDREADTIME_AES_KEY, AITING_AES_IV)
-        nonce = self.aiting_nonce()
-        sign_params = {'jwt': self.aiting_jwt, 'nonestr': nonce, 'osversion': 'Android12', 'terminalName': 'Redmi', 'timestamp': timestamp}
-        sign_str = '&'.join([f"{k}={sign_params[k]}" for k in sorted(sign_params.keys())])
-        requertid = self.aiting_md5(f"{sign_str}&key={AITING_SIGN_KEY_REQUERTID}")
-        url = f"https://woread.com.cn/rest/read/statistics/addreadtime/3/{encrypted}"
-        random_uuid = str(uuid.uuid4()).replace('-', '')
-        body = {
-            "channelid": "28015001", "creadertime": datetime.now().strftime("%y%m%d%H%M%S"),
-            "imei": self.generate_random_imei(),
-            "list": { "cntindex": book_id, "cnttype": 1, "readtime": count_time_str, "readtype": 1 },
-            "list1": [{ "cntindex": book_id, "cnttype": 1, "readtime": count_time_str, "readtype": 1 }],
-            "listentimes": count_time_str, "uuid": random_uuid
-        }
-        headers = {
-            'AuthorizationClient': f"Bearer {self.aiting_jwt}",
-            'requerttime': timestamp, 'nonestr': nonce, 'requertid': requertid,
-            'statisticsinfo': self.aiting_statisticsinfo, 'User-Agent': 'okhttp/4.9.0'
-        }
-        res = self.session.post(url, json=body, headers=headers)
-        if res.status_code == 200:
-             self.last_read_submission_time = time.time()
-             self.log(f"✅ 阅读时长上报成功 ({read_time_seconds}s)")
-
-    def aiting_new_read_add(self):
-        timestamp = self.aiting_timestamp()
-        nonce = self.aiting_nonce()
-        sign_params = {'jwt': self.aiting_jwt, 'nonestr': nonce, 'osversion': 'Android12', 'terminalName': 'Redmi', 'timestamp': timestamp}
-        sign_str = '&'.join([f"{k}={sign_params[k]}" for k in sorted(sign_params.keys())])
-        requertid = self.aiting_md5(f"{sign_str}&key={AITING_SIGN_KEY_REQUERTID}")
-        url = f"https://woread.com.cn/rest/read/new/newreadadd/3/{self.aiting_base_userid}/{self.aiting_woread_token}"
-        params = {'isfreeLimt': '0', 'isgray': 'true'}
-        body = {"source": 3, "cntindex": "4524960", "chapterallindex": "100136247350", "readtype": 3}
-        headers = {
-             'AuthorizationClient': f"Bearer {self.aiting_jwt}", 'requerttime': timestamp, 'nonestr': nonce, 'requertid': requertid, 'statisticsinfo': self.aiting_statisticsinfo, 'User-Agent': 'Redmi K30 Pro'
-        }
-        self.session.post(url, params=params, json=body, headers=headers)
+    def aiting_sign_and_claim(self):
+        data = self.aiting_points_request("jftask/taskDetail")
+        if data is None:
+            return
+        tasks = (data.get("taskDetail") or {}).get("taskList")
+        if not isinstance(tasks, list) or not tasks:
+            self.log("爱听任务: 未查询到可用任务")
+            return
+        for task in tasks:
+            if not isinstance(task, dict) or not task.get("taskCode"):
+                continue
+            name = task.get("taskName") or ""
+            state = task.get("finishText")
+            if state == "待领取" and any(word in name for word in ("签到", "阅读", "听读")):
+                action, path = "领取积分", "jftask/receive"
+            elif "签到" in name:
+                if (state in ("已完成", "已领取") or task.get("finish") == 1
+                        or safe_int(task.get("finishCount")) >= safe_int(task.get("needCount"), 1)):
+                    self.log("爱听任务: 今日已签到")
+                    continue
+                action, path = "签到", "uasptask/sign"
+            else:
+                continue
+            result = self.aiting_points_request(path, {"taskCode": task["taskCode"]})
+            if result is not None:
+                score = safe_int(result.get("score"))
+                if score > 0:
+                    self.log(f"爱听任务: {action}获得 {score} 积分", notify=True)
+                else:
+                    self.log(f"爱听任务: 已提交{action}，以实际积分为准")
 
     def aiting_task(self, is_query_only=False):
         self.log("==== 联通爱听任务 ====")
-        if not self.aiting_login_flow():
-            self.log("爱听任务: 登录失败，跳过")
-            return
-        self.log("爱听任务: 登录成功，正在获取任务列表...")
         try:
-            self.aiting_query_integral()
-        except: pass
-        task_list = self.jf_get_task_detail(self.aiting_biz_ticket)
-        done_list = [t for t in task_list if t.get('finish') == 1]
-        printed_names = set()
-        for t in done_list:
-             name = t.get('taskName')
-             if name not in printed_names:
-                 self.log(f"  ✅ {name} ({t.get('finishCount')}/{t.get('needCount')})")
-                 printed_names.add(name)
-        todo_list = [t for t in task_list if t.get('finish') == 0 and "邀请" not in t.get('taskName', '')]
-        if not todo_list:
-            self.log("爱听任务: ✅ 所有任务已完成")
-            if is_query_only:
-                self.log("爱听任务: [查询模式] 跳过任务执行...")
-            return
-        self.log(f"爱听任务: 发现 {len(todo_list)} 个待办任务")
-        if is_query_only:
-            self.log("爱听任务: [查询模式] 跳过任务执行...")
-            return
-        read_tasks = [t for t in todo_list if ("阅读" in t.get('taskName','') or "听读" in t.get('taskName','')) and "邀请" not in t.get('taskName','')]
-        for task in read_tasks:
-            remaining = int(task.get('needCount', 1)) - int(task.get('finishCount', 0))
-            if remaining <= 0: continue
-            self.log(f"执行阅读任务: {task.get('taskName')} (剩余 {remaining} 次)")
-            for i in range(remaining):
-                self.jf_to_finish(self.aiting_biz_ticket, task.get('taskCode'))
-                self.log(f"  └─ 第 {i + 1}/{remaining} 次: 极速提交中...")
-                self.aiting_new_read_add()
-                time.sleep(5)
-                self.aiting_add_read_time(120)
-                time.sleep(2)
-                self.jf_pop_up(self.aiting_biz_ticket)
-        other_tasks = [t for t in todo_list if not any(x in t.get('taskName','') for x in ["通知", "阅读", "听读", "邀请", "签到"])]
-        notify_task = next((t for t in todo_list if "通知" in t.get('taskName','')), None)
-        if notify_task:
-            self.log(f"执行通知任务: {notify_task.get('taskName')}")
-            self.jf_to_finish(self.aiting_biz_ticket, notify_task.get('taskCode'))
-            time.sleep(1)
-            self.aiting_complete_task_api(2)
-            time.sleep(2)
-            self.jf_pop_up(self.aiting_biz_ticket)
-        for task in other_tasks:
-            remaining = int(task.get('needCount', 1)) - int(task.get('finishCount', 0))
-            if remaining <= 0: continue
-            self.log(f"执行通用任务: {task.get('taskName')} (剩余 {remaining} 次)")
-            for i in range(remaining):
-                 self.jf_to_finish(self.aiting_biz_ticket, task.get('taskCode'))
-                 time.sleep(1.5)
-                 self.aiting_complete_task_api(4) # Type 4
-                 time.sleep(2)
-                 self.jf_pop_up(self.aiting_biz_ticket)
-        try:
-            self.aiting_query_integral()
-        except: pass
-
-    def wostore_cloud_login(self, ticket):
-        try:
-            url1 = "https://member.zlhz.wostore.cn/wcy_member/yunPhone/h5Awake/businessHall"
-            body1 = {
-                "cpId": "91002997", "channelId": "ST-Zujian001-gs", "ticket": ticket,
-                "env": "prod", "transId": "S2ndpage1235+开福袋！+F1+CJDD00D0001+iphone_c@12.0801",
-                "qkActId": None
-            }
-            headers1 = {"Origin": "https://h5forphone.wostore.cn", "Content-Type": "application/json"}
-            json_data = json.dumps(body1, separators=(',', ':'), ensure_ascii=True)
-            res1 = self.session.post(url1, data=json_data, headers=headers1, timeout=15).json()
-            if str(res1.get("code")) != "0":
-                msg = res1.get("msg", str(res1))
-                self.log(f"沃云手机: 登录第一步失败 - {msg}")
-                return None
-            redirect_url = res1.get("data", {}).get("url", "")
-            match = re.search(r'token=([^&]+)', redirect_url)
-            if not match:
-                if "protocol" in redirect_url or "sign" in redirect_url:
-                    self.log("沃云手机: 未开通业务 (检测到协议签署跳转)，跳过")
-                else:
-                    self.log(f"沃云手机: 无法提取 Token, 跳转URL: {redirect_url}")
-                return None
-            first_token = match.group(1)
-            time.sleep(1)
-            url2 = "https://uphone.wostore.cn/h5api/activity-service/user/login"
-            body2 = {
-                "identityType": "cloudPhoneLogin", "code": first_token, "channelId": "ST-Zujian001-gs",
-                "activityId": "Lottery_251201", "device": "device"
-            }
-            headers2 = {"Origin": "https://uphone.wostore.cn", "X-USR-TOKEN": first_token}
-            res2 = self.session.post(url2, json=body2, headers=headers2, timeout=15).json()
-            if str(res2.get("code")) == "200":
-                user_token = res2.get("data", {}).get("user_token")
-                return {"firstToken": first_token, "user_token": user_token}
-            else:
-                self.log(f"沃云手机: 登录第二步失败 - {res2.get('msg', str(res2))}")
-                return None
-        except Exception as e:
-            self.log(f"沃云手机: 登录异常 {e}")
-            return None
-
-    def wostore_cloud_sign(self, user_token):
-        try:
-            url = "https://uphone.wostore.cn/h5api/activity-service/points/v1/sign"
-            body = {"activityCode": "Points_Sign_2507"}
-            headers = {"X-USR-TOKEN": user_token, "Origin": "https://uphone.wostore.cn"}
-            res = self.session.post(url, json=body, headers=headers).json()
-            if res.get("code") == 200:
-                self.log("沃云手机: 积分签到成功", notify=True)
-            else:
-                pass # Fail silently or log if needed context
-        except Exception:
-            pass
-
-    def wostore_cloud_task_list(self, user_token):
-        try:
-            url = "https://uphone.wostore.cn/h5api/activity-service/user/task/list"
-            body = {"activityCode": "Lottery_251201"}
-            headers = {"X-USR-TOKEN": user_token}
-            self.session.post(url, json=body, headers=headers)
-        except Exception:
-            pass
-
-    def wostore_cloud_get_chance(self, user_token, task_code):
-        try:
-            url = "https://uphone.wostore.cn/h5api/activity-service/user/task/raffle/get"
-            body = {"activityCode": "Lottery_251201", "taskCode": task_code}
-            headers = {"X-USR-TOKEN": user_token}
-            self.session.post(url, json=body, headers=headers)
-        except Exception:
-            pass
-
-    def wostore_cloud_draw(self, user_token):
-        try:
-            url = "https://uphone.wostore.cn/h5api/activity-service/lottery"
-            body = {"activityCode": "Lottery_251201"}
-            headers = {"X-USR-TOKEN": user_token}
-            res = self.session.post(url, json=body, headers=headers).json()
-            if res.get("code") == 200:
-                prize = res.get("data", {}).get("prizeName", "未中奖")
-                self.log(f"沃云手机: 抽奖结果 - {prize}", notify=True)
-            else:
-                self.log(f"沃云手机: 抽奖失败 - {res.get('msg', str(res))}")
-        except Exception as e:
-            self.log(f"沃云手机: 抽奖异常 {e}")
+            if not self.aiting_login_flow():
+                return
+            if not is_query_only:
+                self.aiting_sign_and_claim()
+            data = self.aiting_points_request("jftask/userInfo")
+            if data and data.get("availableScore") is not None:
+                self.log(f"爱听积分: 今日已赚 {data.get('todayEarnScore', '未知')}，可用 {data['availableScore']}", notify=True)
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+            self.log(f"爱听任务: 积分服务响应异常（{type(exc).__name__}），跳过")
 
     def wostore_cloud_task(self, is_query_only=False):
         self.log("==== 沃云手机 ====")
         if is_query_only:
-             self.log("沃云手机: [查询模式] 此平台暂无资产或余额可供查询", notify=True)
-             return
-        target_url = "https://h5forphone.wostore.cn/cloudPhone/dialogCloudPhone.html?channel_id=ST-Zujian001-gs&cp_id=91002997"
-        ticket_res = self.openPlatLineNew(target_url)
-        if not ticket_res:
-            self.log("沃云手机: 获取入口 Ticket 失败")
+            self.log("沃云手机: 查询模式，跳过积分签到")
             return
-        ticket = ticket_res
-        if isinstance(ticket, dict):
-            ticket = ticket.get('ticket')
-        if not ticket:
-             self.log("沃云手机: 获取入口 Ticket 失败 (为空)")
-             return
-        tokens = self.wostore_cloud_login(ticket)
-        if not tokens:
-            self.log("沃云手机: 登录失败，跳过后续任务")
+        if not self.ecs_token:
+            self.log("沃云手机: 缺少主账号授权，跳过")
             return
-        user_token = tokens['user_token']
-        self.wostore_cloud_sign(user_token)
-        time.sleep(2)
-        self.wostore_cloud_task_list(user_token)
-        time.sleep(1)
-        self.wostore_cloud_get_chance(user_token, "2508-01")
-        time.sleep(2)
-        self.wostore_cloud_draw(user_token)
+
+        # 旧入口现在只跳转到首页。通过联通的业务票据进入积分签到，
+        # 不访问重定向链接，不开通产品、同意协议或兑换积分。
+        base = "https://uphone.wostore.cn/h5api"
+        activity = "Points_Sign_2507"
+        options = {"timeout": 15, "allow_redirects": False, "verify": True}
+        stage = "获取业务票据"
+        try:
+            response = self.session.get(
+                "https://m.client.10010.com/edop_ng/getTicketByNative",
+                params={"token": self.ecs_token, "appId": "edop_unicom_68e8fa69"},
+                headers={"Accept": "*/*"}, **options)
+            response.raise_for_status()
+            body = response.json()
+            ticket = body.get("ticket")
+            if str(body.get("rsp_code")) != "0000" or not isinstance(ticket, str) or not ticket.strip():
+                self.log(f"沃云手机: {stage}失败（{body.get('rsp_code', '缺少票据')}），跳过")
+                return
+
+            stage = "获取云手机授权"
+            channel = "ST-Wode"
+            response = self.session.post(
+                f"{base}/token-service/getTokenByTicket",
+                json={"ticket": ticket, "channel": channel},
+                headers={"channel": channel, "channelCode": channel, "deviceId": self.uuid},
+                **options)
+            response.raise_for_status()
+            body = response.json()
+            token = body.get("data")
+            if (str(body.get("code")) not in ("200", "0") or not isinstance(token, str)
+                    or not token.strip() or token.startswith(("http:", "https:"))):
+                self.log(f"沃云手机: {stage}失败（{body.get('code', '未知')}），请在官方 App 核对业务状态")
+                return
+
+            stage = "登录积分活动"
+            headers = {"Origin": "https://uphone.wostore.cn", "Accept": "application/json"}
+            response = self.session.post(
+                f"{base}/activity-service/user/login",
+                json={"identityType": "cloudPhoneLogin", "code": token, "channelId": "ST-Jingang002",
+                      "activityId": activity, "device": "device"},
+                headers=headers, **options)
+            response.raise_for_status()
+            body = response.json()
+            data = body.get("data")
+            user_token = data.get("user_token") if isinstance(data, dict) else None
+            if str(body.get("code")) not in ("200", "0") or not isinstance(user_token, str) or not user_token.strip():
+                self.log(f"沃云手机: {stage}失败（{body.get('code', '未知')}），跳过签到")
+                return
+
+            stage = "积分签到"
+            response = self.session.post(
+                f"{base}/activity-service/points/v1/sign",
+                json={"activityCode": activity},
+                headers={**headers, "X-USR-TOKEN": user_token}, **options)
+            response.raise_for_status()
+            body = response.json()
+            if any(word in str(body.get("msg")) for word in ("已签", "签过", "重复签到")):
+                self.log("沃云手机: 今日已签到")
+            elif str(body.get("code")) in ("200", "0"):
+                self.log("沃云手机: 积分签到成功", notify=True)
+            else:
+                self.log(f"沃云手机: 积分签到失败（{body.get('code', '未知')}）")
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+            self.log(f"沃云手机: {stage}结果未确认（{type(exc).__name__}），跳过")
 
     def regional_task(self, is_query_only=False):
         """区域专区任务入口（仅新疆；河南商都 502、云南生活 412 已移除）"""
@@ -5132,85 +4157,43 @@ class UserService:
         self.woread_draw_new()
 
     def query_market_raffle_records(self, user_token):
-        self.log("权益超市: 正在查询抽奖记录...")
-        try:
-            url = "https://backward.bol.wo.cn/prod-api/market/contactReceive/queryReceiveRecord"
-            headers = {
-                "Authorization": f"Bearer {user_token}",
-                "User-Agent": COMMON_CONSTANTS["MARKET_UA"],
-                "Origin": "https://contact.bol.wo.cn",
-                "Referer": "https://contact.bol.wo.cn/"
-            }
-            mobile = getattr(self, "account_mobile", getattr(self, "mobile", ""))
-            payload = {
-                "isReceive": None,
-                "receiveStatus": None,
-                "limit": 20,
-                "page": 1,
-                "mobile": mobile,
-                "businessSources": ["3", "4", "5", "6", "99"],
-                "isPromotion": 1,
-                "returnFormatType": 1
-            }
-            res = self.session.post(url, json=payload, headers=headers).json()
-            if res.get('code') == 200:
-                records = res.get('data', {}).get('recordObjs', [])
-                if records:
-                    display_records = records[:10]
-                    self.log(f"权益超市: 最近 {len(display_records)} 条抽奖记录:", notify=True)
-                    for item in display_records:
-                        self.log(f"    - [{item.get('receiveTime')}] {item.get('recordName')}", notify=True)
-                else:
-                    self.log("权益超市: 无近期抽奖记录。")
-            else:
-                self.log(f"权益超市: 查询抽奖记录失败: {res.get('msg')}")
-        except Exception as e:
-            self.log(f"query_market_raffle_records error: {e}")
-
-    def query_phone_recharge_records(self, user_token):
-        self.log("权益超市: 正在查询本月话费抢购记录...")
-        try:
-            url = "https://backward.bol.wo.cn/prod-api/market/contactReceive/queryReceiveRecord"
-            headers = {
-                "Authorization": f"Bearer {user_token}",
-                "User-Agent": COMMON_CONSTANTS["MARKET_UA"],
-                "Origin": "https://contact.bol.wo.cn",
-                "Referer": "https://contact.bol.wo.cn/"
-            }
-            mobile = getattr(self, "account_mobile", getattr(self, "mobile", ""))
-            payload = {
-                "isReceive": None,
-                "receiveStatus": None,
-                "limit": 50,
-                "page": 1,
-                "mobile": mobile,
-                "businessSources": ["3", "4", "5", "6", "99"],
-                "isPromotion": 1,
-                "returnFormatType": 1
-            }
-            res = self.session.post(url, json=payload, headers=headers).json()
-            if res.get('code') == 200:
-                records = res.get('data', {}).get('recordObjs', [])
-                total_amount = 0.0
-                current_month = datetime.now().strftime('%Y-%m')
-                count = 0
-                for item in records:
-                    create_time = item.get('receiveTime', '')
-                    name = item.get('recordName', '')
-                    if current_month in create_time and any(k in name for k in ['话费', '充值', '红包']):
-                        match = re.search(r'(\d+(\.\d+)?)元', name)
-                        if match:
-                            amount = float(match.group(1))
-                            total_amount += amount
-                            count += 1
-                if count > 0:
-                     self.log(f"💰 [资产-抢购] 本月权益超市话费累计: {total_amount:.2f}元", notify=True)
-                else:
-                     self.log("权益超市: 本月暂无话费抢购记录")
-            else:
-                self.log(f"权益超市: 查询话费记录失败: {res.get('msg')}")
-        except Exception as e:
-            self.log(f"query_phone_recharge_records error: {e}")
+        # 两项统计来自同一接口，仅取一次记录。面额不代表实际到账金额。
+        url = "https://backward.bol.wo.cn/prod-api/market/contactReceive/queryReceiveRecord"
+        headers = {
+            "Authorization": f"Bearer {user_token}",
+            "User-Agent": COMMON_CONSTANTS["MARKET_UA"],
+            "Origin": "https://contact.bol.wo.cn",
+            "Referer": "https://contact.bol.wo.cn/"
+        }
+        payload = {
+            "isReceive": None, "receiveStatus": None, "limit": 50, "page": 1,
+            "mobile": self.account_mobile or self.mobile,
+            "businessSources": ["3", "4", "5", "6", "99"],
+            "isPromotion": 1, "returnFormatType": 1
+        }
+        res = self.session.post(url, json=payload, headers=headers, timeout=15).json()
+        data = res.get("data")
+        records = data.get("recordObjs") if isinstance(data, dict) else None
+        if str(res.get("code")) != "200" or not isinstance(records, list):
+            self.log(f"权益超市: 查询记录失败（{res.get('code', '未知')}）")
+            return
+        if not records:
+            self.log("权益超市: 暂无近期记录")
+            return
+        current_month = datetime.now().strftime("%Y-%m")
+        total = 0.0
+        self.log(f"权益超市: 最近 {min(10, len(records))} 条记录", notify=True)
+        for index, item in enumerate(records):
+            when = item.get("receiveTime") or ""
+            name = item.get("recordName") or ""
+            if index < 10:
+                self.log(f"    - [{when}] {name}", notify=True)
+            if when.startswith(current_month) and any(k in name for k in ("话费", "充值", "红包")):
+                match = re.search(r"(\d+(?:\.\d+)?)元", name)
+                if match:
+                    total += float(match.group(1))
+        if total > 0:
+            self.log(f"权益超市: 最近 {len(records)} 条记录中本月话费类面额合计 {total:.2f}元", notify=True)
 
     def sign_query_my_prizes(self):
         self.log("正在查询账户明细 (抢兑)...")
@@ -5227,30 +4210,30 @@ class UserService:
             result = res.json()
             if result.get('status') == '0000':
                 data = result.get('data', {}).get('detailedBO', [])
-                if data and isinstance(data, list):
-                     logged_count = 0
-                     for item in data:
-                         if logged_count >= 5: break
-                         remark = item.get('remark', '')
-                         buss_name = item.get('from_bussname', '')
-                         if "兑换" in remark or "兑换" in buss_name:
-                             if logged_count == 0:
-                                 self.log(f"📋 [账户明细] 最近 5 条记录:", notify=True)
-                             order_time = item.get('order_time', '')
-                             amount = item.get('booksNumber') or item.get('books_number') or "0"
-                             self.log(f"   🎁 [抢兑] {order_time} | {remark} (变动:{amount})", notify=True)
-                             logged_count += 1
-                     if logged_count == 0:
-                         self.log("[账户明细] 暂无兑换记录")
-                else:
+                records = [item for item in (data or []) if isinstance(item, dict)
+                           and ("兑换" in (item.get("remark") or "")
+                                or "兑换" in (item.get("from_bussname") or ""))][:5]
+                if not records:
                     self.log("[账户明细] 暂无兑换记录")
+                    return
+                self.log(f"📋 [账户明细] 最近 {len(records)} 条兑换记录", notify=True)
+                for item in records:
+                    when = item.get("order_time", "")
+                    remark = item.get("remark") or item.get("from_bussname")
+                    amount = item.get("booksNumber", item.get("books_number", "未知"))
+                    self.log(f"   🎁 [抢兑] {when} | {remark} (变动:{amount})", notify=True)
             else:
                 self.log(f"[账户明细] 查询异常: {result.get('msg', 'Result Error')}")
         except Exception as e:
             self.log(f"sign_query_my_prizes error: {e}")
 
-    def sign_task_main(self):
+    def sign_task_main(self, is_query_only=False):
         self.log("==== 签到区 ====")
+        if is_query_only:
+            self.sign_getContinuous(is_query_only=True)
+            self.sign_getTelephone()
+            self.sign_query_my_prizes()
+            return
         self.sign_getTelephone(is_initial=True)
         self.sign_getContinuous(is_query_only=False)
         self.sign_getTaskList()
@@ -5262,117 +4245,37 @@ class UserService:
         self.sign_query_my_prizes()
 
     def execute_daily_tasks(self, query_only=False):
+        # 每个业务独立处理故障，避免单个活动响应变化中断后续任务和其他账号。
         if query_only:
             self.log("📋 [查询模式] 仅查询资产，跳过任务执行", notify=True)
+            self.queryRemain()
+        modules = [
+            ("enable_sign", "首页签到", self.sign_task_main),
+            ("enable_ltzf", "联通祝福", self.ltzf_task),
+            ("enable_ttlxj", "天天领现金", self.ttlxj_task),
+            ("enable_market", "权益超市", self.market_task),
+            ("enable_woread", "联通阅读", self.woread_queryTicketAccount if query_only else self.woread_task),
+            ("enable_aiting", "联通爱听", self.aiting_task),
+            ("enable_security", "安全管家", self.securityButlerTask),
+            ("enable_ltyp", "联通云盘", self.ltyp_task),
+            ("enable_wostore", "沃云手机", self.wostore_cloud_task),
+            ("enable_regional", "区域专区", self.regional_task),
+        ]
+        for key, label, run in modules:
+            if not globalConfig.get(key, False):
+                if not query_only:
+                    self.log(f"{label}: 已关闭，跳过")
+                continue
+            if key == "enable_ltzf" and query_only:
+                continue
             try:
-                self.queryRemain()
-                if globalConfig.get("enable_sign", True):
-                    try:
-                        self.sign_getContinuous(is_query_only=True)
-                        self.sign_getTelephone()
-                    except Exception as e:
-                        self.log(f"首页签到查询异常: {e}")
-                    try:
-                        self.sign_query_my_prizes()
-                    except Exception as e:
-                        self.log(f"抢兑记录查询异常: {e}")
-                if globalConfig.get("enable_ttlxj", True):
-                    try:
-                        self.ttlxj_task(is_query_only=True)
-                    except Exception as e:
-                        self.log(f"天天领现金查询异常: {e}")
-                if globalConfig.get("enable_market", True):
-                    try:
-                        self.market_task(is_query_only=True)
-                    except Exception as e:
-                        self.log(f"权益超市查询异常: {e}")
-                if globalConfig.get("enable_woread", True):
-                    try:
-                        self.woread_queryTicketAccount()
-                    except Exception as e:
-                        self.log(f"联通阅读查询异常: {e}")
-                if globalConfig.get("enable_aiting", True):
-                    try:
-                        self.aiting_task(is_query_only=True)
-                    except Exception as e:
-                        self.log(f"联通爱听查询异常: {e}")
-                if globalConfig.get("enable_security", True):
-                    try:
-                        self.securityButlerTask(is_query_only=True)
-                    except Exception as e:
-                        self.log(f"安全管家查询异常: {e}")
-                if globalConfig.get("enable_ltyp", True):
-                    try:
-                        self.ltyp_task(is_query_only=True)
-                    except Exception as e:
-                        self.log(f"联通云盘查询异常: {e}")
-                if globalConfig.get("enable_wostore", True):
-                    try:
-                        self.wostore_cloud_task(is_query_only=True)
-                    except Exception as e:
-                        self.log(f"沃云手机查询异常: {e}")
-                if globalConfig.get("enable_regional", True):
-                    try:
-                        self.regional_task(is_query_only=True)
-                    except Exception as e:
-                        pass
-            except Exception as e:
-                self.log(f"查询异常: {e}")
-            return
-        if globalConfig.get("enable_sign", True):
-            self.sign_task_main()
-        else:
-            self.log("==== 签到区 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_ltzf", False):
-            self.ltzf_task()
-        else:
-            self.log("==== 联通祝福 ====")
-            self.log("⏭️ 已关闭（服务端 wocare.unisk.cn 已下线）")
-        if globalConfig.get("enable_ttlxj", True):
-            self.ttlxj_task()
-        else:
-            self.log("==== 天天领现金 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_market", True):
-            self.market_task()
-        else:
-            self.log("==== 权益超市 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_woread", True):
-            self.woread_task()
-        else:
-            self.log("==== 联通阅读 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        need_cooldown = globalConfig.get("enable_woread", True) and globalConfig.get("enable_aiting", True)
-        if need_cooldown:
-            self.log("⏳ 等待120秒（阅读冷却：联通限制两次阅读间隔2分钟）...")
-            time.sleep(120)
-        if globalConfig.get("enable_aiting", True):
-            self.aiting_task()
-        else:
-            self.log("==== 联通爱听 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_security", True):
-            self.securityButlerTask()
-        else:
-            self.log("==== 安全管家 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_ltyp", True):
-            self.ltyp_task()
-        else:
-            self.log("==== 联通云盘 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_wostore", True):
-            self.wostore_cloud_task()
-        else:
-            self.log("==== 沃云手机 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
-        if globalConfig.get("enable_regional", True):
-            self.regional_task()
-        else:
-            self.log("==== 区域专区 ====")
-            self.log("⏭️ 已被总开关关闭，跳过")
+                if key in ("enable_ltzf", "enable_woread"):
+                    run()
+                else:
+                    run(is_query_only=query_only)
+            except Exception as exc:
+                self.log(f"{label}: 异常（{type(exc).__name__}），已跳过本模块", notify=True)
+
 
 def _feishu_sign(secret):
     """飞书签名：HMAC-SHA256(key=timestamp+"\\n"+secret, msg=b"")，再 base64。"""
@@ -5405,7 +4308,6 @@ def feishu_push(title, content):
             headers={"Content-Type": "application/json; charset=utf-8"},
             timeout=UNICOM_FEISHU_TIMEOUT,
         )
-        body = resp.text[:300]
         try:
             data = resp.json()
             ok = data.get("code") == 0 or data.get("StatusCode") == 0
@@ -5414,10 +4316,10 @@ def feishu_push(title, content):
         if ok:
             print(f"[飞书] 推送成功 (长度 {len(content)})")
             return True
-        print(f"[飞书] 推送失败: HTTP {resp.status_code} {body}")
+        print(f"[飞书] 推送失败，HTTP {resp.status_code}")
         return False
     except Exception as e:
-        print(f"[飞书] 推送异常: {e}")
+        print(f"[飞书] 推送异常（{type(e).__name__}）")
         return False
 
 
@@ -5469,7 +4371,7 @@ def do_notify(users):
 
 def main():
     global GRAB_AMOUNT
-    print(f"[{datetime.now().strftime('%H:%M:%S')}] [Script Start] chinaUnicom Python v1.0.5")
+    print(f"[{datetime.now().strftime('%H:%M:%S')}] [Script Start] chinaUnicom Python v1.0.5 本地修订 2026-12-29")
     cookies = os.environ.get("chinaUnicomCookie", "")
     if not cookies:
         print("[-] 未在环境变量 chinaUnicomCookie 中找到配置")
@@ -5481,8 +4383,8 @@ def main():
     for idx, config in enumerate(accounts):
         u = UserService(idx + 1, config.strip())
         users.append(u)
-        if u.appId:
-             print(f"账号[{idx+1}] 识别到 Token#AppId 模式，使用自定义AppId: {u.appId}")
+        if u.token_online:
+            print(f"账号[{idx+1}] 识别到 Token 模式，AppId {'已配置' if u.appId else '未单独配置'}")
         elif u.account_mobile:
              print(f"账号[{idx+1}] 识别到账号密码模式: {mask_str(u.account_mobile)}")
         try:
@@ -5519,7 +4421,7 @@ def main():
         ("enable_regional", "区域专区"),
     ]
     for key, label in switch_map:
-        enabled = globalConfig.get(key, True)
+        enabled = globalConfig.get(key, False)
         if grab_mode:
             # 抢兑模式: 仅签到区(抢兑)运行, 其余全部跳过
             if key == "enable_sign":
@@ -5536,11 +4438,15 @@ def main():
             print(f"  └─ 抢话费券: {'开启' if GRAB_ENABLED else '关闭'}  面额: {GRAB_FACE}元")
         # 权益超市后面紧跟子开关 (抢兑模式下不打印, 因为整个权益超市都跳过)
         if key == "enable_market" and enabled and not query_only and not grab_mode:
-            print(f"  └─ 浇水: {'开启' if mc.get('run_water', True) else '关闭'}")
+            print(f"  └─ 浇水: {'开启' if mc.get('run_water', False) else '关闭'}")
             print(f"  └─ 做任务: {'开启' if mc.get('run_task', True) else '关闭'}")
-            print(f"  └─ 会员中心: {'开启' if mc.get('run_member_center', True) else '关闭'}")
+            print(f"  └─ 会员中心: {'开启' if mc.get('run_member_center', False) else '关闭'}")
             print(f"  └─ 抽奖: {'开启' if mc.get('run_draw', True) else '关闭'}")
-            print(f"  └─ 自动领奖: {'开启' if mc.get('run_claim', False) else '关闭'}")
+            print("  └─ 查询抽奖和抢购记录，不自动领奖")
+        if key == "enable_security" and status == "运行":
+            print("  └─ 仅签到、查看周报和领取待领积分，不修改号码或通讯录设置")
+        if key == "enable_ltyp" and status == "运行":
+            print(f"  └─ 上传: {'开启' if cloud_upload_enabled() else '关闭'}，不扫描或清理文件")
     print(f"设备ID刷新: {'强制刷新' if globalConfig.get('refresh_device_id', False) else '使用缓存'}")
     print("-" * 36)
     print("")

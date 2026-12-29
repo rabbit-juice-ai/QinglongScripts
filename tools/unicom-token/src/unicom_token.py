@@ -6,7 +6,7 @@
 对应线上站 get-cookie.mxzu.net 的联通通道：
     手机号 + 验证码 + appId  ->  token
 
-已实测的联通手厅接口：
+联通手厅接口（依赖 requests、pycryptodome）：
     发码:  POST https://m.client.10010.com/mobileService/sendRadomNum.htm   (mobile)
     登录:  POST https://m.client.10010.com/mobileService/radomLogin.htm
            mobile + password(=验证码) + appId + 设备参数  ->  token_online
@@ -18,24 +18,30 @@
 
 环境变量（可选）：
     UNICOM_DEVICE_ID    强制指定设备ID（默认按手机号自动派生，每账号一个）
-    UNICOM_VERSION      手厅版本号（默认 android@8.0902）
+    UNICOM_VERSION      手厅版本号（默认 android@11.0802）
 """
 import base64
 import hashlib
 import json
 import os
 import random
+import re
 import sys
 import time
-import uuid
 
 import requests
-import urllib3
-
-urllib3.disable_warnings()
+from Crypto.Cipher import PKCS1_v1_5
+from Crypto.PublicKey import RSA
 
 BASE = "https://m.client.10010.com/mobileService"
 UA = "okhttp/4.4.0"
+# 与 tasks/china-unicom-grab 中的 LOGIN_PUB_KEY 相同，本机工具可独立运行。
+LOGIN_PUBLIC_KEY = RSA.import_key("""-----BEGIN PUBLIC KEY-----
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDc+CZK9bBA9IU+gZUOc6FUGu7y
+O9WpTNB0PzmgFBh96Mg1WrovD1oqZ+eIF4LjvxKXGOdI79JRdve9NPhQo07+uqGQ
+gE4imwNnRx7PFtCRryiIEcUoavuNtuRVoBAm6qdB0SrctgaqGfLgKvZHOnwTjyNq
+jBUxzMeQlEC2czEMSwIDAQAB
+-----END PUBLIC KEY-----""")
 
 # 设备信息（对齐真机手厅：APP_VERSION=android@11.0802，见脚本 COMMON_CONSTANTS）
 DEVICE = {
@@ -80,7 +86,6 @@ def gen_appid():
 def _session():
     s = requests.Session()
     s.trust_env = False          # 关键：绕过本机 http_proxy
-    s.verify = False
     s.headers.update({"User-Agent": UA,
                       "Content-Type": "application/x-www-form-urlencoded"})
     return s
@@ -95,25 +100,91 @@ def _reqtime():
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
-def send_code(mobile, appid=None):
-    """发送短信验证码。返回联通原始响应 dict。
+def _encrypt_sms_field(value):
+    """短信接口对原值加密，表单的 URL 编码交给 requests 处理。"""
+    encrypted = PKCS1_v1_5.new(LOGIN_PUBLIC_KEY).encrypt(value.encode("utf-8"))
+    return base64.b64encode(encrypted).decode("ascii")
 
-    ⚠️ 实测：本接口无论参数是否完整，一律返回
-       {"rsp_code":"0000","rsp_desc":"验证码已发送"}，
-       响应本身不具备区分度；能否真收到短信要看号码/出口 IP。
-       所以这里按真机 APP 的参数尽量补全。
-    """
-    s = _session()
-    d = dict(DEVICE)
-    d.update({"mobile": mobile, "reqtime": _reqtime()})
-    if appid:
-        d["appId"] = appid
-    r = s.post(BASE + "/sendRadomNum.htm", data=d, timeout=20)
-    r.encoding = "utf8"
+
+class SmsRequest:
+    """一次发码请求。若需本人验证，继续时复用原表单密文和会话。"""
+
+    def __init__(self, mobile, appid=None):
+        did = device_id_for(mobile)
+        self.form = dict(DEVICE, mobile=_encrypt_sms_field(mobile), reqtime=_reqtime(),
+                         deviceId=did, deviceCode=did, loginCodeLen="6")
+        if appid:
+            self.form["appId"] = appid
+        self.cookies = requests.cookies.RequestsCookieJar()
+
+    def post(self, result_token=None):
+        data = self.form.copy()
+        if result_token:
+            data["resultToken"] = result_token
+        with _session() as s:
+            s.cookies.update(self.cookies)
+            r = s.post(BASE + "/sendRadomNum.htm", data=data, timeout=20, allow_redirects=False)
+            self.cookies = s.cookies
+        if not 200 <= r.status_code < 300:
+            return {"_status": r.status_code}
+        r.encoding = "utf8"
+        try:
+            js = r.json()
+        except ValueError:
+            return {}
+        return js if isinstance(js, dict) else {}
+
+
+def send_code(mobile, appid=None):
+    """兼容直接调用，返回联通业务响应。"""
+    return SmsRequest(mobile, appid).post()
+
+
+def sms_error(desc):
+    return {"ok": False, "status": "error", "desc": desc}
+
+
+def request_sms(mobile, appid=None, *, on_verification=None):
+    if not re.fullmatch(r"1[0-9]{10}", mobile):
+        return sms_error("请输入正确的 11 位手机号。")
+    return submit_sms(SmsRequest(mobile, appid), on_verification=on_verification)
+
+
+def submit_sms(request, *, result_token=None, on_verification=None):
+    """网页和命令行共用发码结果。ok 仅表示接口接受请求。"""
     try:
-        return r.json()
-    except Exception:
-        return {"_raw": r.text[:300], "_status": r.status_code}
+        js = request.post(result_token)
+    except requests.Timeout:
+        return sms_error("联通接口请求超时，无法确认发码结果。请勿连续重试。")
+    except requests.RequestException:
+        return sms_error("无法连接联通发码接口，请检查网络。")
+
+    if "_status" in js:
+        return sms_error("联通发码接口返回 HTTP %s，无法确认发码结果。" % js["_status"])
+    # 两个业务码同时存在时，明确的错误优先于通用成功码。
+    codes = [str(js[k]).strip() for k in ("code", "rsp_code") if js.get(k) not in (None, "")]
+    success_codes = ("0000", "0")
+    code = next((c for c in codes if c not in success_codes), codes[-1] if codes else "")
+    reason = js.get("dsc") or js.get("msg") or js.get("desc") or js.get("rsp_desc") or js.get("mainDesc") or ""
+    if on_verification and code in ("ECS99998", "ECS99999"):
+        challenge = on_verification(request, js)
+        if challenge:
+            return challenge
+    if code in ("ECS99998", "ECS99999", "ECS1164") or any(
+            hint in str(reason) for hint in ("图形验证码", "安全验证", "ECS1164")):
+        return sms_error("联通要求安全验证%s，请在中国联通 App 的短信登录页完成验证并获取验证码。"
+                         % ("（%s）" % code if code else ""))
+    # 参数不完整时也曾收到 0000 和「验证码已发送」，不可直接展示为成功。
+    if code in success_codes:
+        return {
+            "ok": True, "status": "unconfirmed",
+            "desc": "已提交发码请求（联通返回 %s），无法确认短信是否发出或送达。"
+                    "未收到时，请在中国联通 App 的短信登录页获取验证码。" % code,
+        }
+    if not code and not reason:
+        return sms_error("联通发码接口响应异常，无法确认发码结果。")
+    return sms_error("联通发码请求失败%s：%s" % (
+        "（%s）" % code if code else "", reason or "未提供原因"))
 
 
 def login(mobile, code, appid=None):
@@ -130,8 +201,8 @@ def login(mobile, code, appid=None):
     s = _session()
     d = dict(DEVICE)
     d.update({
-        "mobile": mobile,
-        "password": code,          # ← 实测：验证码就走 password 这个字段
+        "mobile": _encrypt_sms_field(mobile),
+        "password": _encrypt_sms_field(code),
         "deviceId": did,
         "deviceCode": did,
         "timestamp": _ts(),
@@ -202,9 +273,9 @@ def main():
             return 1
         mob = sys.argv[2].strip()
         aid = sys.argv[3].strip() if len(sys.argv) > 3 else None
-        js = send_code(mob, aid)
-        print("[发送验证码] %s -> %s" % (_mask(mob), json.dumps(js, ensure_ascii=False)))
-        return 0
+        result = request_sms(mob, aid)
+        print("[请求验证码] %s %s" % (_mask(mob), result["desc"]))
+        return 0 if result["ok"] else 2
     if cmd == "login":
         if len(sys.argv) < 4:
             print("用法: python unicom_token.py login <手机号> <验证码> [appId]")

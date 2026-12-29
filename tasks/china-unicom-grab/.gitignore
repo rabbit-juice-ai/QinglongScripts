@@ -1,0 +1,2 @@
+# 仅供本地复用登录状态，禁止跟随脚本同步
+unicom_token_cache.json

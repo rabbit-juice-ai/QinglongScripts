@@ -39,7 +39,7 @@
 | 脚本 | 功能 | 定时规则 | 文档 |
 |:---:|:---|:---:|:---:|
 | 🎯 `agentrouter_checkin.py` | AgentRouter 多账号签到与余额汇总 | 手动配置（建议每天一次） | [使用文档](docs/agentrouter-checkin.md) |
-| 📱 `chinaUnicom_100_10.py` | 中国联通话费券抢兑（面额可配）+ 每日任务 | `58 9 * * *` / `58 17 * * *` / `0 7,20 * * *` | [使用文档](tasks/china-unicom-grab/README.md) |
+| 📱 `chinaUnicom_100_10.py` | 中国联通每日任务，话费券兑换默认关闭 | 日常 `0 7 * * *`，可选兑换见文档 | [使用文档](tasks/china-unicom-grab/README.md) |
 
 > 💡 脚本路径：`tasks/<任务名>/<脚本>.py`；环境变量、任务命令、运行模式等均见对应文档。
 
